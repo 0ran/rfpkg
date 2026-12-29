@@ -1,0 +1,78 @@
+<Viewbox xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Stretch="Uniform" IsHitTestVisible="False">
+  <Canvas Width="320" Height="236" UseLayoutRounding="False">
+    <Canvas.Resources>
+      <Style x:Key="Joint" TargetType="Ellipse">
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="10"/>
+        <Setter Property="Fill" Value="#102632"/>
+        <Setter Property="Stroke" Value="#A3FFE7"/>
+        <Setter Property="StrokeThickness" Value="2"/>
+      </Style>
+      <Geometry x:Key="Bones">
+        M125,124 L143,111 196,105 145,125 Z
+        M125,124 L110,112 71,122 110,126 Z
+        M71,122 L58,116 41,82 68,107 Z
+        M125,124 L128,140 105,165 115,132 Z
+        M105,165 L94,174 62,173 94,162 Z
+        M196,105 L200,91 227,81 208,103 Z
+        M196,105 L211,109 224,136 199,118 Z
+        M224,136 L237,127 272,128 238,139 Z
+      </Geometry>
+    </Canvas.Resources>
+
+    <!-- Registration marks and the jump trajectory. -->
+    <Path Stroke="#688B99" StrokeThickness="1.4" Data="M24,47 V32 H39 M281,32 H296 V47 M24,180 V195 H39 M281,195 H296 V180"/>
+    <Path Stroke="#668BAEB9" StrokeThickness="1.2" StrokeDashArray="3 5" Data="M24,175 Q136,42 297,65"/>
+    <Path Stroke="#6379919B" Data="M72,32 H248 M72,195 H248"/>
+    <Path Stroke="#7793A2" Data="M160,28 V36 M160,191 V199"/>
+
+    <!-- The far legs sit behind the deformable mesh. -->
+    <Path Fill="#2A6B75" Stroke="#498793" StrokeLineJoin="Round"
+          Data="M130,121 L157,147 132,174 143,181 128,181 118,174 133,150 114,134 Z
+                M184,116 L206,158 244,162 250,171 199,169 164,129 Z"/>
+    <Path Fill="#193F52" Data="M133,150 L157,147 118,174 Z M184,116 L206,158 199,169 Z"/>
+
+    <!-- Tail, torso and front legs. -->
+    <Path Fill="#23777A" Stroke="#62CFBD" StrokeThickness="1.3" StrokeLineJoin="Round"
+          Data="M126,120 L103,104 83,79 56,65 24,57 27,92 42,120 70,139 110,141 Z"/>
+    <Path Fill="#399F94" Data="M24,57 L83,79 103,104 75,114 43,90 Z M70,139 L103,104 110,141 Z"/>
+    <Path Fill="#A4EFDA" Data="M24,57 L56,65 72,75 52,79 62,92 44,88 39,113 27,92 Z"/>
+    <Path Fill="#68CCBD" Data="M24,57 L44,88 39,113 27,92 Z"/>
+    <Path Fill="#2B8E8D" Stroke="#65D9BA" StrokeThickness="1.4" StrokeLineJoin="Round"
+          Data="M52,176 L64,166 95,157 101,125 117,100 151,85 188,83 212,68 239,92 214,110 226,126 269,121 282,128 282,134 227,147 209,143 185,129 151,134 127,146 108,174 70,180 52,180 Z"/>
+    <Path Fill="#52BAA6" Data="M101,125 L117,100 151,85 188,83 212,68 193,106 151,115 136,101 Z"/>
+    <Path Fill="#4FCAB1" Data="M151,85 L136,101 151,115 188,83 Z M226,126 L269,121 227,147 Z"/>
+    <Path Fill="#205B68" Data="M101,125 L125,124 95,157 Z M127,146 L151,115 151,134 Z M151,134 L193,106 185,129 Z M193,106 L209,143 227,147 Z"/>
+    <Path Fill="#90EBD3" Data="M193,106 L212,68 239,92 214,110 226,126 Z M261,122 L269,121 282,128 282,134 254,141 264,132 Z M52,176 L64,166 80,162 70,180 52,180 Z"/>
+    <Path Stroke="#8667DABC" StrokeThickness="1" StrokeLineJoin="Round"
+          Data="M39,113 L70,139 75,114 83,79 M42,120 L75,114 103,104 70,139 M75,114 L110,141
+                M64,166 L108,174 95,157 127,146 101,125 136,101 117,100 M101,125 L151,115 127,146 136,101 151,85 193,106 188,83
+                M136,101 L151,115 151,134 193,106 151,115 185,129 209,143 193,106 226,126 227,147 269,121"/>
+    <!-- Ears and muzzle. -->
+    <Path Fill="#23817F" Stroke="#61CEBC" Data="M220,73 L244,41 243,79 Z"/>
+    <Path Fill="#61D5B3" Stroke="#8FE8CC" StrokeThickness="1.2" StrokeLineJoin="Round"
+          Data="M197,94 L213,71 207,43 232,62 247,68 256,81 274,84 260,98 237,102 216,115 Z"/>
+    <Path Fill="#1F5966" Data="M207,43 L232,62 217,75 Z"/>
+    <Path Fill="#2E9B91" Data="M197,94 L217,75 232,62 237,102 216,115 Z"/>
+    <Path Fill="#C4FFEB" Data="M217,95 L244,86 274,84 260,98 237,102 216,115 Z"/>
+    <Path Fill="#102633" Data="M239,75 L249,79 244,82 241,81 Z M264,82 L276,83 269,90 Z"/>
+
+    <!-- Rig controls. A warm highlight identifies the active joint. -->
+    <Path Data="{StaticResource Bones}" Stroke="#102E3C" StrokeThickness="4.5" StrokeLineJoin="Round"/>
+    <Path Data="{StaticResource Bones}" Fill="#1D525C" Stroke="#ABFFEA" StrokeThickness="1.65" StrokeLineJoin="Round"/>
+    <Path Stroke="#628DF5DE" StrokeThickness="1.3" Data="M41,82 L71,122 125,124 196,105 227,81 M125,124 L105,165 62,173 M196,105 L224,136 272,128"/>
+    <Ellipse Style="{StaticResource Joint}" Canvas.Left="36" Canvas.Top="77"/>
+    <Ellipse Style="{StaticResource Joint}" Canvas.Left="66" Canvas.Top="117"/>
+    <Ellipse Style="{StaticResource Joint}" Canvas.Left="100" Canvas.Top="160"/>
+    <Ellipse Style="{StaticResource Joint}" Canvas.Left="57" Canvas.Top="168"/>
+    <Ellipse Style="{StaticResource Joint}" Canvas.Left="222" Canvas.Top="76"/>
+    <Ellipse Style="{StaticResource Joint}" Canvas.Left="219" Canvas.Top="131"/>
+    <Ellipse Style="{StaticResource Joint}" Canvas.Left="267" Canvas.Top="123"/>
+    <Ellipse Style="{StaticResource Joint}" Width="13" Height="13" Canvas.Left="118.5" Canvas.Top="117.5"/>
+    <Ellipse Stroke="#163840" StrokeThickness="3" Width="30" Height="30" Canvas.Left="181" Canvas.Top="90"/>
+    <Ellipse Stroke="#FFCB75" StrokeThickness="1.6" Width="30" Height="30" Canvas.Left="181" Canvas.Top="90"/>
+    <Ellipse Fill="#FFCA70" Stroke="#172C35" StrokeThickness="2.4" Width="15" Height="15" Canvas.Left="188.5" Canvas.Top="97.5"/>
+    <Path Stroke="#FFD487" StrokeThickness="2" Data="M196,85 V93 M196,117 V125 M176,105 H184 M208,105 H216"/>
+  </Canvas>
+</Viewbox>

@@ -1,0 +1,40 @@
+# Builds, local exports and runtime state
+/dist/
+/output/
+/logs/
+RFPKG.language
+.pkg-*/
+rfpkg-stage-*/
+*.exe
+*.pdb
+*.pkg
+*.zip
+*.log
+*.bak
+*.tmp
+
+# Python environments and test caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Local configuration and editor state
+.env
+.env.*
+!.env.example
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
+.DS_Store
