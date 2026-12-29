@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("RFPKG")]
 [assembly: AssemblyCompany("Hope麻匪")]
 [assembly: AssemblyDescription("Wallpaper Engine 场景工程重建、木偶动画还原与贴图修复")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
 [DataContract]
 class Meta {

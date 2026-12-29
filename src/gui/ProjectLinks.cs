@@ -27,19 +27,48 @@ internal static partial class ProjectLinks {
     }
 
 #if GITHUB_RELEASES
-    public static async Task<string> LatestTag() {
-        using(var client=new HttpClient(new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false })) {
-            client.Timeout=TimeSpan.FromSeconds(10);
+    public static async Task<string> LatestTag(HttpMessageHandler handler) {
+        using(var client=new HttpClient(handler)) {
+            client.Timeout=TimeSpan.FromSeconds(6);
             client.MaxResponseContentBufferSize=512*1024;
             client.DefaultRequestHeaders.UserAgent.ParseAdd("RFPKG/"+Current);
-            using(var response=await client.GetAsync("https://api.github.com/repos/"+Repo+"/releases/latest")) {
-                if(response.StatusCode==System.Net.HttpStatusCode.NotFound) return null;
-                response.EnsureSuccessStatusCode();
-                var json=await response.Content.ReadAsStringAsync();
-                var release=new JavaScriptSerializer().Deserialize<Release>(json);
-                if(release==null || release.tag_name==null) throw new FormatException();
-                return release.tag_name;
+            try {
+                return await ApiTag(client);
+            } catch(Exception ex) {
+                // Network failures, timeouts and malformed release metadata all allow one fallback.
+                if(!(ex is HttpRequestException || ex is OperationCanceledException || ex is IOException ||
+                     ex is FormatException || ex is ArgumentException || ex is InvalidOperationException))
+                    throw;
             }
+            return await ReleaseRedirectTag(client);
+        }
+    }
+
+    static async Task<string> ApiTag(HttpClient client) {
+        using(var response=await client.GetAsync("https://api.github.com/repos/"+Repo+"/releases/latest")) {
+            if(response.StatusCode==System.Net.HttpStatusCode.NotFound) return null;
+            response.EnsureSuccessStatusCode();
+            var json=await response.Content.ReadAsStringAsync();
+            var release=new JavaScriptSerializer().Deserialize<Release>(json);
+            if(release==null) throw new FormatException();
+            ParseTag(release.tag_name);
+            return release.tag_name;
+        }
+    }
+
+    static async Task<string> ReleaseRedirectTag(HttpClient client) {
+        // Read only the redirect header. Never follow a server-provided URL.
+        using(var response=await client.GetAsync(Home+"/releases/latest",HttpCompletionOption.ResponseHeadersRead)) {
+            int status=(int)response.StatusCode;
+            var location=response.Headers.Location;
+            if(location==null || (status!=301 && status!=302 && status!=303 && status!=307 && status!=308))
+                throw new FormatException();
+            string url=location.OriginalString;
+            string prefix=(location.IsAbsoluteUri ? Home : "/"+Repo)+"/releases/tag/";
+            if(!url.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)) throw new FormatException();
+            string tag=url.Substring(prefix.Length);
+            ParseTag(tag);
+            return tag;
         }
     }
     sealed class Release { public string tag_name { get; set; } }
@@ -149,9 +178,15 @@ public partial class Studio {
         Btn("Back").Focus();
     }
 
-    protected virtual Task<string> FetchTag() {
 #if GITHUB_RELEASES
-        return ProjectLinks.LatestTag();
+    protected virtual HttpMessageHandler CreateUpdateHandler() {
+        return new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false };
+    }
+#endif
+
+    Task<string> FetchTag() {
+#if GITHUB_RELEASES
+        return ProjectLinks.LatestTag(CreateUpdateHandler());
 #else
         throw new InvalidOperationException("此版本未启用在线更新。");
 #endif
@@ -170,7 +205,7 @@ public partial class Studio {
             if(tag==null) info.Text=L("未找到公开的正式版。","No public release found.");
             else ShowLatest(tag);
         } catch(Exception) {
-            if(id==panelId) info.Text=L("未能获取正式版信息，请稍后重试。","Update check failed. Try again later.");
+            if(id==panelId) info.Text=L("未能获取版本信息，请检查网络后重试。","Update failed. Check your connection and retry.");
         } finally {
             if(id==panelId) { button.IsEnabled=true; button.Content=L("检查更新","Check updates"); }
         }

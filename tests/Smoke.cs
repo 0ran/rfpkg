@@ -9,6 +9,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+#if GITHUB_RELEASES
+using System.Net;
+using System.Net.Http;
+#endif
+
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 // Exercise the shipped assembly on a WPF dispatcher without touching the user's editor.
 class Smoke {
@@ -16,11 +22,39 @@ class Smoke {
         public bool approve;
         public string prompt, result;
         public string visited;
-        public string tag;
-        public int requests;
+        public int requests=0;
+#if GITHUB_RELEASES
+        public string tag, redirect;
+        public int apiStatus=200, redirects;
+
+        protected override HttpMessageHandler CreateUpdateHandler() { return new Releases(this); }
+
+        class Releases : HttpMessageHandler {
+            readonly TestStudio studio;
+            public Releases(TestStudio studio) { this.studio=studio; }
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
+                string repo=studio.Get<TextBlock>("RepoLabel").Text;
+                string url=request.RequestUri.AbsoluteUri;
+                if(url=="https://api.github.com/repos/"+repo+"/releases/latest") {
+                    studio.requests++;
+                    if(studio.apiStatus==0) throw new TaskCanceledException();
+                    if(studio.apiStatus==-1) throw new HttpRequestException();
+                    var response=new HttpResponseMessage((HttpStatusCode)studio.apiStatus);
+                    response.Content=new StringContent(studio.tag==null ? "invalid" :
+                        "{\"tag_name\":\""+studio.tag+"\"}");
+                    return Task.FromResult(response);
+                }
+                Check(url=="https://github.com/"+repo+"/releases/latest","Unexpected update URL");
+                studio.redirects++;
+                if(studio.redirect==null) throw new HttpRequestException();
+                var page=new HttpResponseMessage(HttpStatusCode.Found);
+                page.Headers.Location=new Uri(studio.redirect,UriKind.RelativeOrAbsolute);
+                return Task.FromResult(page);
+            }
+        }
+#endif
         public string openedFolder;
         public override void Open(string dir) { openedFolder=dir; }
-        protected override Task<string> FetchTag() { requests++; return Task.FromResult(tag); }
         protected override void LaunchBrowser(string url) { visited=url; }
         protected override bool LogDialog(string message, bool confirm) {
             if(confirm) prompt=message;
@@ -114,6 +148,13 @@ class Smoke {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
+    static async Task CheckForUpdates(Studio studio) {
+        var button=studio.Btn("Update");
+        Click(button);
+        for(int attempt=0; !button.IsEnabled && attempt<500; attempt++) await Task.Delay(10);
+        Check(button.IsEnabled,"Update check timed out");
+    }
+
     static async Task CheckQueue(string home) {
         var studio=new TestStudio();
         string version="v"+typeof(Studio).Assembly.GetName().Version.ToString(3);
@@ -199,17 +240,42 @@ class Smoke {
             Check(info.Text.Contains("未联网") && studio.visited==null && studio.requests==0,"No update request");
             Check(!typeof(Studio).Assembly.GetReferencedAssemblies().Any(assembly=>assembly.Name=="System.Net.Http"),"HTTP excluded");
         } else {
+#if GITHUB_RELEASES
+            string tagPath="/"+studio.Get<TextBlock>("RepoLabel").Text+"/releases/tag/";
             studio.tag=version;
-            Click(studio.Btn("Update"));
-            Check(studio.requests==1 && info.Text.Contains("最新正式版"),"Same release");
-            studio.tag=null;
-            Click(studio.Btn("Update"));
-            Check(info.Text.Contains("未找到公开") && studio.Btn("Update").IsEnabled,"No public releases");
+            await CheckForUpdates(studio);
+            Check(studio.requests==1 && studio.redirects==0 && info.Text=="当前已是最新正式版。","API success");
+            studio.apiStatus=404;
+            await CheckForUpdates(studio);
+            Check(info.Text.Contains("未找到公开") && studio.redirects==0,"No public releases");
+            studio.redirect=tagPath+version;
+            foreach(int code in new[]{403,429,503,0,-1,200}) {
+                studio.apiStatus=code;
+                studio.tag=null;
+                int count=studio.redirects;
+                await CheckForUpdates(studio);
+                Check(studio.redirects==count+1 && info.Text=="当前已是最新正式版。" &&
+                      studio.Btn("Update").IsEnabled && studio.visited==null,"Fallback for "+code);
+            }
+            studio.apiStatus=403;
+            studio.redirect=null;
+            Click(studio.Btn("PanelLanguage"));
+            await CheckForUpdates(studio);
+            Check(info.Text.Contains("Check your connection") && studio.Btn("Release").Visibility==Visibility.Collapsed,
+                  "Both sources unavailable");
+            Click(studio.Btn("PanelLanguage"));
+            studio.apiStatus=200;
             studio.tag="v1.2.3/other";
-            Click(studio.Btn("Update"));
-            Check(info.Text.Contains("未能获取") && studio.Btn("Release").Visibility==Visibility.Collapsed,"Invalid tag");
-            studio.tag="v999.10.0";
-            Click(studio.Btn("Update"));
+            foreach(string target in new[]{"https://example.org"+tagPath+version,"/another/repo/releases/tag/v1.2.3",
+                                           tagPath+"v1.2.3/other",tagPath+"v1.2.3?test",tagPath+"v1.2.3-beta"}) {
+                studio.redirect=target;
+                await CheckForUpdates(studio);
+                Check(info.Text.Contains("检查网络") && studio.Btn("Release").Visibility==Visibility.Collapsed &&
+                      studio.Btn("Update").IsEnabled && studio.visited==null,"Failed or untrusted redirect");
+            }
+            studio.apiStatus=403;
+            studio.redirect="https://github.com"+tagPath+"v999.10.0";
+            await CheckForUpdates(studio);
             Check(info.Text.Contains("发现新版本") && studio.visited==null,"Manual release navigation");
             Capture(studio,"new-release",630,510);
             Click(studio.Btn("Release"));
@@ -217,12 +283,18 @@ class Smoke {
             Click(repo);
             Check(studio.visited=="https://github.com/"+studio.Get<TextBlock>("RepoLabel").Text,"RFPKG repository");
             Check(studio.visited.StartsWith("https://github.com/") && release==studio.visited+"/releases/tag/v999.10.0","Release URL");
+            int beforeReopen=studio.requests;
             Click(studio.Btn("Dismiss"));
             Click(settings);
-            Check(studio.requests==4 && studio.Btn("Update").Visibility==Visibility.Visible,"Reopen offline");
+            Check(studio.requests==beforeReopen && studio.Btn("Update").Visibility==Visibility.Visible,"Reopen offline");
+            studio.apiStatus=200;
             studio.tag="v0.0.1";
-            Click(studio.Btn("Update"));
+            await CheckForUpdates(studio);
             Check(info.Text.Contains("高于") && studio.Btn("Release").Visibility==Visibility.Collapsed,"Older version");
+            Console.WriteLine("PASS: API, rate limits, timeout, fallback, invalid redirects and retry");
+#else
+            throw new Exception("Update client and test build settings differ");
+#endif
         }
         Check(compatibility.Text=="兼容 Wallpaper Engine 2.9.74","Update status must preserve compatibility");
         Capture(studio,"updates");

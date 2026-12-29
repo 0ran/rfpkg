@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from build import ROOT, EXE, compile_cs
+from build import ROOT, EXE, FX, GITHUB_REPOSITORY, compile_cs
 
 def make_package(path, files=None):
     """Tiny archives for queue and report tests without wallpaper fixtures."""
@@ -71,7 +71,10 @@ def run(tmp):
     binary = portable / EXE.name
     shutil.copyfile(EXE, binary)
     test = portable / "smoke.exe"
-    compile_cs(test, [ROOT / "tests/Smoke.cs"], ["/r:" + str(binary)])
+    switches = ["/r:" + str(binary)]
+    if GITHUB_REPOSITORY:
+        switches.extend(["/define:GITHUB_RELEASES", "/r:" + str(FX / "System.Net.Http.dll")])
+    compile_cs(test, [ROOT / "tests/Smoke.cs"], switches)
     subprocess.run([str(test), str(tmp), str(portable)] + sys.argv[1:], check=True, cwd=portable, timeout=240)
     for entry in ("scene", "gifscene"):
         folder = portable / (entry + " - " + entry)
