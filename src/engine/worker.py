@@ -14,8 +14,12 @@ from .repair import (binding_note, copy_assets, default_output, load, project, p
 DEBUG = os.environ.get("RFPKG_DEBUG") == "1"
 
 
-def event(stage, message, result="", details="", source_info=""):
+def event(stage, message, result="", details="", source_info="", *, recovery="", layer_info=""):
     packet = dict(stage=stage, message=message, result=str(result), details=details, sourceInfo=source_info)
+    if recovery:
+        packet["recovery"] = recovery
+    if layer_info:
+        packet["layerInfo"] = layer_info
     print("@pkg " + json.dumps(packet, ensure_ascii=True), flush=True)
 
 
@@ -30,7 +34,13 @@ def check_bindings(scene, original, exported):
     return binding_note(scene, source, print if DEBUG else None)
 
 
-def convert(pkg, parent, repair):
+def ask_layers(kind):
+    # Only the desktop app uses this handshake. EOF never enables recovery.
+    event(6, "检测到动态骨骼动画" if kind == "rig" else "检测到 .registerAsset() 调用", recovery=kind)
+    return sys.stdin.readline().strip() == "1"
+
+
+def convert(pkg, parent, repair, dynamic=False):
     pkg = pkg.resolve(strict=True)
     require(pkg.is_file() and pkg.suffix.lower() == ".pkg", "请选择 .pkg 文件")
     parent.mkdir(exist_ok=True, parents=True)
@@ -59,19 +69,38 @@ def convert(pkg, parent, repair):
         count = unpack(pkg, folder, strict=False)
         if DEBUG:
             print(f"已逐字节校验 {count} 项，输入大小 {pkg.stat().st_size} 字节，工程元数据 {has_metadata}")
+        scene_path = folder / scene_entry(folder, pkg, info)
+        standard = scene_path.is_file() and not (folder / "project.json").exists()
+        scene = None
+        recovery = None
+        layer_info = ""
+        if standard and dynamic is not False:
+            # Detect once before the expensive steps. Never execute project scripts.
+            try:
+                raw = scene_path.read_bytes()
+                if b"registerAsset" in raw or b"\\u" in raw:
+                    from .dynamic import recovery_kind
+                    scene = json.loads(raw)
+                    kind = recovery_kind(scene) if isinstance(scene, dict) else None
+                    if kind and (dynamic is True or ask_layers(kind)):
+                        recovery = kind
+                del raw
+            except (ValueError, TypeError, RecursionError, OSError):
+                if DEBUG:
+                    traceback.print_exc()
         event(2, "正在处理纹理")
         total, fixed, pixels = repair_textures(folder, warnings, repair)
         if DEBUG:
             print(f"已解析 {total} 个 TEX，恢复 {fixed} 张 RG88 共 {pixels} 像素")
-        total_models, models = 0, {}
-        scene_path = folder / scene_entry(folder, pkg, info)
-        if scene_path.is_file() and not (folder / "project.json").exists():
+        total_models, models, dynamic_count = 0, {}, 0
+        if standard:
             if not has_metadata:
                 warnings.append("未找到有效的场景 project.json，已用本地模板创建工程。原壁纸的自定义属性可能缺失。")
             config = project(folder, info, output.name, scene_path.name)
             if repair:
                 event(3, "正在重建木偶和动画")
-                scene = load(scene_path)
+                if scene is None:
+                    scene = load(scene_path)
                 total_models = sum(1 for _ in (folder / "models").rglob("*_puppet.mdl"))
                 models = recover_models(folder, scene, warnings)
                 if DEBUG:
@@ -92,7 +121,7 @@ def convert(pkg, parent, repair):
                 event(4, "正在检查工程引用")
                 if has_metadata:
                     try:
-                        source_info = check_bindings(scene, info, config)
+                        source_info = "\n".join(filter(None, (source_info, check_bindings(scene, info, config))))
                     except (ValueError, KeyError, IndexError, TypeError) as exc:
                         warnings.append(f"请检查工程属性：{exc}")
                 skipped = set()
@@ -105,6 +134,30 @@ def convert(pkg, parent, repair):
                             print("木偶、动画和遮罩引用校验通过" if warnings or source_info else "工程引用校验通过")
                 except (ValueError, KeyError, IndexError, TypeError) as exc:
                     warnings.append(f"请检查工程引用：{exc}")
+            if recovery:
+                from .dynamic import asset_paths, recover
+                event(4, "正在转换动态图层")
+                notes, summaries = [], []
+                try:
+                    paths = asset_paths(scene)
+                    dynamic_count = recover(scene_path, scene, notes, DEBUG, rig=recovery == "rig",
+                                            paths=paths, info=summaries)
+                    if recovery == "layers":
+                        summary = ("停止预览可查看新增图层。位置未知的图片按网格排列，播放仍由原脚本控制。"
+                                   if dynamic_count else "未找到可单独显示的图片模型，已保留原脚本和资源。")
+                        if paths:
+                            listing = "\n".join(p[:96] for p in paths[:10])
+                            summary += f"\n\n登记资源（{len(paths)}）\n"+listing+("\n…" if len(paths)>10 else "")
+                        layer_info = summary
+                    elif summaries:
+                        layer_info = "\n".join(summaries)
+                    elif not notes:
+                        notes.append("未找到可安全重建的动态图层，已保留原脚本。")
+                    warnings.extend(notes)
+                except Exception:
+                    if DEBUG:
+                        traceback.print_exc()
+                    warnings.append("无法安全转换动态图层，已保留原脚本。")
         elif repair:
             warnings.append("包内不是标准单场景结构，未重建木偶。")
         assets = copy_assets(pkg, folder, warnings)
@@ -122,12 +175,15 @@ def convert(pkg, parent, repair):
         if separate:
             parts.append(f"其中 {separate} 个木偶有通道另存")
         parts.append(f"{sum(len(m.clips) for m in models.values())} 段动画")
-    event(5, "  ·  ".join(parts), output, "\n".join(warnings), source_info)
+    if dynamic_count:
+        parts.append(f"{dynamic_count} 个动态图层")
+    event(5, "  ·  ".join(parts), output, "\n".join(warnings), source_info, layer_info=layer_info)
 
 
 if __name__ == "__main__":
     try:
-        convert(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] == "1")
+        mode = sys.argv[4] if len(sys.argv) > 4 else "0"
+        convert(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] == "1", None if mode == "ask" else mode == "1")
     except Exception as exc:
         if DEBUG:
             traceback.print_exc()

@@ -64,29 +64,78 @@
       <Setter Property="Foreground" Value="#B7C6D8"/><Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="10,0"/>
     </Style>
-    <Style TargetType="CheckBox">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Height" Value="36"/>
-      <Setter Property="Foreground" Value="#D3DCEB"/>
-      <Setter Property="Template"><Setter.Value>
-        <ControlTemplate TargetType="CheckBox">
-          <StackPanel Orientation="Horizontal" Background="Transparent">
-            <Border Name="Box" Width="17" Height="17" Background="#151C27" BorderThickness="1.4" BorderBrush="#8493A9" CornerRadius="5">
-              <Path Name="Tick" Stroke="#102E2B" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                    HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,4 L3.4,7.5 10,0" Visibility="Hidden"/>
+    <SolidColorBrush x:Key="ToolText" Color="#C6D3E3"/>
+    <SolidColorBrush x:Key="Rule" Color="#334155"/>
+    <SolidColorBrush x:Key="ToolHover" Color="#253243"/>
+    <SolidColorBrush x:Key="GuideInk" Color="#FFD394"/>
+    <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource Flat}">
+      <Setter Property="Foreground" Value="{StaticResource ToolText}"/>
+      <Setter Property="Padding" Value="7,0"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="MinWidth" Value="36"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Name="ToolFrame" Background="{TemplateBinding Background}" CornerRadius="7"
+                    BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <ContentPresenter VerticalAlignment="Center" Margin="8,0,0,0"/>
-          </StackPanel>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Box" Property="Background" Value="{StaticResource Accent}"/><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/>
-              <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
-            </Trigger>
-            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="White"/></Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="White"/></Trigger>
-            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.6"/></Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value></Setter>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ToolFrame" Property="Background" Value="{StaticResource ToolHover}"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="ToolFrame" Property="Opacity" Value=".68"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ToolFrame" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Keep the whole stroke inside a 20 DIP canvas, including rounded caps. -->
+    <Style x:Key="ToolIcon" TargetType="Path">
+      <Setter Property="Width" Value="20"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="Stretch" Value="None"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Stroke" Value="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource Self}}"/>
+      <Setter Property="StrokeThickness" Value="1.5"/>
+      <Setter Property="StrokeStartLineCap" Value="Round"/>
+      <Setter Property="StrokeEndLineCap" Value="Round"/>
+      <Setter Property="StrokeLineJoin" Value="Round"/>
+    </Style>
+    <Style x:Key="OptionSwitch" TargetType="ToggleButton">
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{StaticResource ToolText}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <StackPanel Orientation="Horizontal" Background="Transparent" VerticalAlignment="Stretch">
+              <Border Name="Rail" Background="#53677E" Width="32" Height="18" CornerRadius="9" UseLayoutRounding="False"
+                      VerticalAlignment="Center" BorderThickness="1" BorderBrush="Transparent">
+                <Ellipse Name="Dot" Width="12" Height="12" Fill="#F1F6FD" HorizontalAlignment="Left" Margin="2,0"/>
+              </Border>
+              <ContentPresenter VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Rail" Property="Background" Value="{StaticResource Accent}"/>
+                <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Dot" Property="Fill" Value="#10332E"/>
+                <Setter Property="Foreground" Value="#ECF5FB"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rail" Property="BorderBrush" Value="White"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rail" Property="BorderBrush" Value="White"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".76"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Geometry x:Key="Folder">M2,5 Q2,3 4,3 H9 L12,6 H20 Q22,6 22,8 V18 Q22,20 20,20 H4 Q2,20 2,18 Z M2,9 H22</Geometry>
     <DrawingBrush x:Key="Dots" Viewport="0,0,18,18" ViewportUnits="Absolute" Viewbox="0,0,18,18" ViewboxUnits="Absolute" TileMode="Tile">
@@ -113,33 +162,55 @@
       <Setter Property="Margin" Value="0,0,25,0"/>
     </Style>
   </Grid.Resources>
-  <Grid Name="Workspace">
+  <Grid Name="Workspace" Focusable="True" KeyboardNavigation.IsTabStop="False">
   <Grid.RowDefinitions>
     <RowDefinition Height="68"/><RowDefinition/><RowDefinition Height="Auto"/>
     <RowDefinition Height="83"/><RowDefinition Height="82"/>
   </Grid.RowDefinitions>
   <Grid x:Name="Bar" Background="Transparent">
-    <StackPanel Orientation="Horizontal" Margin="26,0,0,0" VerticalAlignment="Center">
-      <Border Name="Logo" Height="33" Width="33" Margin="0,0,11,0"/>
-      <TextBlock FontSize="21" FontWeight="Bold" VerticalAlignment="Center" Text="RFPKG"/>
-      <TextBlock Name="VersionLabel" Margin="9,3,0,0" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Subtle}"/>
-    </StackPanel>
-    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,0,14,0">
-      <Button Name="Language" Style="{StaticResource Flat}" Foreground="{StaticResource Accent}" Padding="7,0" Content="English" ToolTip="Switch to English"/>
-      <Button Name="Settings" Style="{StaticResource Flat}" ToolTip="{DynamicResource Text.SettingsTip}" AutomationProperties.Name="{DynamicResource Text.SettingsTitle}">
-        <StackPanel Orientation="Horizontal">
-          <Path Style="{StaticResource Glyph}" Data="M7,1 H11 L11.6,3.3 13,4.1 15.3,3.5 17.2,6.8 15.5,8.4 V10 L17.2,11.6 15.3,14.9 13,14.3 11.6,15.1 11,17.4 H7 L6.4,15.1 5,14.3 2.7,14.9 .8,11.6 2.5,10 V8.4 L.8,6.8 2.7,3.5 5,4.1 6.4,3.3 Z M12,9.2 A3,3 0 1 1 6,9.2 A3,3 0 1 1 12,9.2 Z"/>
-          <TextBlock Text="{DynamicResource Text.SettingsTitle}" VerticalAlignment="Center"/>
-        </StackPanel>
-      </Button>
-      <Border Width="1" Height="16" Margin="7,0" Background="#344355"/>
-      <Button Name="MinBtn" Style="{StaticResource Flat}" ToolTip="{DynamicResource Text.Minimize}" AutomationProperties.Name="{DynamicResource Text.Minimize}" Width="42">
-        <Path Stroke="#CBD5E4" StrokeThickness="1.4" Data="M0,0 H13"/>
-      </Button>
-      <Button Name="CloseBtn" Style="{StaticResource Flat}" ToolTip="{DynamicResource Text.Close}" AutomationProperties.Name="{DynamicResource Text.Close}" Width="42">
-        <Path Stroke="#CBD5E4" StrokeThickness="1.4" Data="M0,0 L12,12 M12,0 L0,12"/>
-      </Button>
-    </StackPanel>
+    <Grid Margin="26,0,16,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="165"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*" MinWidth="248"/>
+      </Grid.ColumnDefinitions>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+        <Border Name="Logo" Height="30" Width="30" Margin="0,0,10,0"/>
+        <TextBlock FontSize="19" FontWeight="Bold" VerticalAlignment="Center" Text="RFPKG"/>
+        <Border Background="#1F2A39" CornerRadius="5" Margin="9,1,0,0" Padding="7,2" VerticalAlignment="Center">
+          <TextBlock Name="VersionLabel" FontSize="12" Foreground="{StaticResource Subtle}"/>
+        </Border>
+      </StackPanel>
+      <ToggleButton Grid.Column="1" Name="RecoverLayers" Style="{StaticResource OptionSwitch}" IsChecked="False"
+                    VerticalAlignment="Center" Content="{DynamicResource Text.Layers}" ToolTip="{DynamicResource Text.LayersTip}"/>
+      <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+        <Button Name="Language" Style="{StaticResource ToolButton}" Content="English" ToolTip="Switch to English">
+          <Button.ContentTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource ToolIcon}" Margin="0,0,6,0" StrokeThickness="1.35"
+                      Data="M18,10 A8,8 0 1 1 2,10 A8,8 0 1 1 18,10 M2,10 H18 M10,2 C5.5,6 5.5,14 10,18 C14.5,14 14.5,6 10,2"/>
+                <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </DataTemplate>
+          </Button.ContentTemplate>
+        </Button>
+        <Button Name="Settings" Style="{StaticResource ToolButton}" Margin="3,0,0,0" Width="38"
+                ToolTip="{DynamicResource Text.SettingsTip}" AutomationProperties.Name="{DynamicResource Text.SettingsTitle}">
+          <Path Style="{StaticResource ToolIcon}"
+                Data="M8.2,2 H11.8 L12.4,4 14,4.9 16,4.4 17.9,7.6 16.4,9 V11 L17.9,12.4 16,15.6 14,15.1 12.4,16 11.8,18 H8.2 L7.6,16 6,15.1 4,15.6 2.1,12.4 3.6,11 V9 L2.1,7.6 4,4.4 6,4.9 7.6,4 Z M13,10 A3,3 0 1 1 7,10 A3,3 0 1 1 13,10"/>
+        </Button>
+        <Border Width="1" Height="18" Margin="10,0" Background="{StaticResource Rule}"/>
+        <Button Name="MinBtn" Style="{StaticResource ToolButton}" Width="40"
+                ToolTip="{DynamicResource Text.Minimize}" AutomationProperties.Name="{DynamicResource Text.Minimize}">
+          <Path Style="{StaticResource ToolIcon}" Data="M4,10 H16"/>
+        </Button>
+        <Button Name="CloseBtn" Style="{StaticResource ToolButton}" Width="40"
+                ToolTip="{DynamicResource Text.Close}" AutomationProperties.Name="{DynamicResource Text.Close}">
+          <Path Style="{StaticResource ToolIcon}" Data="M4.5,4.5 L15.5,15.5 M15.5,4.5 L4.5,15.5"/>
+        </Button>
+      </StackPanel>
+    </Grid>
   </Grid>
   <Grid Grid.Row="1" Margin="26,0" Name="DropArea">
     <Grid Name="Empty" Cursor="Hand" Background="Transparent" ClipToBounds="True">
@@ -216,9 +287,9 @@
           Margin="26,0,26,6" Padding="19,12,15,14" Background="#192432" BorderBrush="#35515D" BorderThickness="1" CornerRadius="14">
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-        <Button Name="CloseGuide" DockPanel.Dock="Right" Style="{StaticResource Flat}" Width="34" Padding="0"
-                ToolTip="{DynamicResource Text.CloseGuide}" AutomationProperties.Name="{DynamicResource Text.CloseGuide}">
-          <Path Style="{StaticResource Glyph}" Margin="0" Data="M0,0 L11,11 M11,0 L0,11"/>
+        <Button Name="CloseGuide" DockPanel.Dock="Right" Style="{StaticResource ToolButton}"
+                ToolTip="{DynamicResource Text.Close}" AutomationProperties.Name="{DynamicResource Text.Close}">
+          <Path Style="{StaticResource ToolIcon}" Data="M4.5,4.5 L15.5,15.5 M15.5,4.5 L4.5,15.5"/>
         </Button>
         <TextBlock FontSize="18" FontWeight="DemiBold" VerticalAlignment="Center" Text="{DynamicResource Text.GuideTitle}"/>
       </DockPanel>
@@ -255,53 +326,77 @@
       </ScrollViewer>
     </DockPanel>
   </Border>
-  <Grid Grid.Row="4" Margin="26,0,26,5">
-    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="0,0,12,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-      <CheckBox Name="Repair" IsChecked="True" Content="{DynamicResource Text.RepairText}" ToolTip="{DynamicResource Text.RepairTip}"/>
-      <CheckBox Name="DebugLog" IsChecked="False" Margin="16,0,0,0" Content="{DynamicResource Text.DebugText}" ToolTip="{DynamicResource Text.DebugTip}"/>
-      <Button Name="ClearLogs" Margin="10,0,0,0" Padding="7,0" FontSize="14" Style="{StaticResource Flat}" ToolTip="{DynamicResource Text.ClearLogsTip}" AutomationProperties.Name="{DynamicResource Text.ClearLogsTip}">
+  <Border Grid.Row="4" Name="ActionBar" Background="#151D29" BorderBrush="#2A3749" BorderThickness="0,1,0,0"
+          Margin="0,12,0,0" Padding="26,0" SnapsToDevicePixels="True">
+    <Grid VerticalAlignment="Center">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*" MinWidth="6"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <CheckBox Name="Repair" IsChecked="True" Style="{StaticResource OptionSwitch}"
+                Content="{DynamicResource Text.RepairText}" ToolTip="{DynamicResource Text.RepairTip}"/>
+      <CheckBox Name="DebugLog" Grid.Column="1" IsChecked="False" Style="{StaticResource OptionSwitch}" Margin="20,0,0,0"
+                Content="{DynamicResource Text.DebugText}" ToolTip="{DynamicResource Text.DebugTip}"/>
+      <Button Name="ClearLogs" Grid.Column="2" Margin="12,0,0,0" Style="{StaticResource ToolButton}"
+              ToolTip="{DynamicResource Text.ClearLogsTip}" AutomationProperties.Name="{DynamicResource Text.ClearLogsTip}">
         <StackPanel Orientation="Horizontal">
-          <Path Style="{StaticResource Glyph}" Data="M1,4 H15 M5,4 V1 H11 V4 M3,4 L4,16 H12 L13,4 M6.5,7 V13 M9.5,7 V13"/>
-          <TextBlock Text="{DynamicResource Text.ClearLogsLabel}" VerticalAlignment="Center"/>
+          <Path Style="{StaticResource ToolIcon}" Data="M3,5 H17 M7,5 V2.5 H13 V5 M5,5 L6,17 H14 L15,5 M8.5,8 V14 M11.5,8 V14"/>
+          <TextBlock Name="ClearLabel" Margin="5,0,0,0" Text="{DynamicResource Text.ClearLogsLabel}" VerticalAlignment="Center"/>
         </StackPanel>
       </Button>
-      <ToggleButton Name="GuideToggle" Margin="10,0,0,0" Height="34" Padding="10,0" Cursor="Hand"
+      <ToggleButton Name="GuideToggle" Grid.Column="4" Height="38" Cursor="Hand" FontSize="13"
                     Content="{DynamicResource Text.Guide}" AutomationProperties.Name="{DynamicResource Text.Guide}"
-                    ToolTip="{DynamicResource Text.GuideTip}" FontWeight="DemiBold" Foreground="#FFD795">
+                    ToolTip="{DynamicResource Text.GuideTip}" FontWeight="SemiBold" Foreground="{StaticResource GuideInk}">
         <ToggleButton.Template>
           <ControlTemplate TargetType="ToggleButton">
-            <Border Name="Outline" Background="#302B24" BorderBrush="#88643D" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <Border Name="Outline" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8" Padding="9,0">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Name="Switch" Width="25" Height="15" CornerRadius="8" Background="#856C4F" Margin="0,0,7,0">
-                  <Ellipse Name="Knob" Fill="#FFF3D8" Width="11" Height="11" HorizontalAlignment="Left" Margin="2,0"/>
-                </Border>
+                <Path Style="{StaticResource ToolIcon}" Margin="0,0,6,0"
+                      Data="M10,5 Q6,2.5 2,4 V16 Q6,14.5 10,17 Q14,14.5 18,16 V4 Q14,2.5 10,5 V17"/>
                 <ContentPresenter VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="Background" Value="#302B24"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Outline" Property="Background" Value="#513A21"/>
-                <Setter TargetName="Outline" Property="BorderBrush" Value="#FFBB60"/>
-                <Setter TargetName="Switch" Property="Background" Value="#FFC679"/>
-                <Setter TargetName="Knob" Property="Fill" Value="#382717"/>
-                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Outline" Property="Background" Value="#413225"/>
+                <Setter TargetName="Outline" Property="BorderBrush" Value="#B98951"/>
               </Trigger>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#FFD596"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="White"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource GuideInk}"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Outline" Property="Opacity" Value=".72"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </ToggleButton.Template>
       </ToggleButton>
-    </StackPanel>
-    </Viewbox>
-    <Button Name="Start" Grid.Column="1" Width="146" Padding="8,0" Height="46" IsDefault="True" HorizontalAlignment="Right" Background="{StaticResource Accent}" Foreground="#082821" BorderBrush="#8AF7DC" FontSize="15" FontWeight="DemiBold">
-      <StackPanel Orientation="Horizontal"><TextBlock Name="StartText" Text="{DynamicResource Text.StartLabel}"/><Path Stroke="#082821" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="14,0,0,0" Data="M0,6 H15 M9,0 L15,6 9,12"/></StackPanel>
-    </Button>
+      <Button Name="Start" Grid.Column="5" Margin="12,0,0,0" MinWidth="136" Padding="10,0" Height="44" IsDefault="True"
+              FontSize="15" FontWeight="DemiBold">
+        <Button.Style>
+          <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="#8AF7DC"/>
+            <Setter Property="Foreground" Value="#082821"/>
+            <Style.Triggers>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="#254641"/>
+                <Setter Property="BorderBrush" Value="#416A63"/>
+                <Setter Property="Foreground" Value="#DAFFF5"/>
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </Button.Style>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Name="StartText" VerticalAlignment="Center" Text="{DynamicResource Text.StartLabel}"/>
+          <Path Style="{StaticResource ToolIcon}" Margin="12,0,0,0" StrokeThickness="1.8" Data="M3,10 H17 M11,4 L17,10 11,16"/>
+        </StackPanel>
+      </Button>
+    </Grid>
+  </Border>
   </Grid>
-  </Grid>
-  <Grid Name="Overlay" Visibility="Collapsed" Background="#BE080D15" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid Name="Overlay" Focusable="True" KeyboardNavigation.IsTabStop="False" Visibility="Collapsed" Background="#BE080D15" KeyboardNavigation.TabNavigation="Cycle">
     <Border MaxWidth="480" Margin="18" Padding="23,17,23,21" Background="#192230" BorderBrush="#39495E" BorderThickness="1" CornerRadius="16" VerticalAlignment="Center">
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -389,6 +484,60 @@
                    Background="#101721" Foreground="#CFDBEB" BorderBrush="#344458" AutomationProperties.Name="{DynamicResource Text.NoticesLabel}"/>
         </Grid>
       </Grid>
+    </Border>
+  </Grid>
+  <Grid Name="LayerPrompt" Focusable="True" KeyboardNavigation.IsTabStop="False" Visibility="Collapsed" Background="#C4080D15"
+        KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+    <Border Name="LayerDialog" MaxWidth="592" Margin="16" Padding="24,18" VerticalAlignment="Center"
+            CornerRadius="16" Background="#192432" BorderBrush="#3B5265" BorderThickness="1">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+          <Border BorderBrush="#354556" BorderThickness="0,1,0,0" Padding="0,9,0,0">
+            <TextBlock Name="LayerTip" Text="{DynamicResource Text.LayerTip}" FontSize="13" LineHeight="19"
+                       Foreground="#BFCEDF" TextWrapping="Wrap"/>
+          </Border>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Name="SkipLayers" Content="{DynamicResource Text.LayerSkip}" MinWidth="106"/>
+            <Button Name="RecoverOnce" Content="{DynamicResource Text.LayerEnable}" Margin="12,0,0,0" MinWidth="106"
+                    Background="{StaticResource Accent}" Foreground="#082821" BorderBrush="#8AF7DC" FontWeight="DemiBold"/>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <TextBlock Name="LayerHeading" Text="{DynamicResource Text.LayerQuestion}" FontSize="19" FontWeight="DemiBold"
+                     AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"/>
+          <TextBlock Name="LayerProject" Margin="0,6,0,0" Foreground="{StaticResource Accent}"
+                     FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <ScrollViewer Name="LayerScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Name="LayerReason" LineHeight="20"
+                       Foreground="#D5E0ED" TextWrapping="Wrap"/>
+            <TextBlock Name="LayerAction" Margin="0,6,0,0" LineHeight="20"
+                       Foreground="#D5E0ED" TextWrapping="Wrap"/>
+            <TextBlock Name="LayerAdvice" Text="{DynamicResource Text.RigAdvice}" Margin="0,8,0,0" LineHeight="20"
+                       Foreground="{StaticResource GuideInk}" TextWrapping="Wrap"/>
+            <Border Name="LayerOptions" Background="#101925" CornerRadius="8" Padding="14,10" Margin="0,10,0,0">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <TextBlock Name="SkipLabel" FontWeight="DemiBold" LineHeight="21"/>
+                <TextBlock Name="SkipBody" Grid.Column="1" Margin="16,0,0,0" Foreground="#D5E0ED" FontSize="13" LineHeight="21"
+                           TextWrapping="Wrap"/>
+                <TextBlock Name="EnableLabel" Grid.Row="1" Margin="0,8,0,0" Foreground="{StaticResource Accent}"
+                           FontWeight="DemiBold" LineHeight="21"/>
+                <TextBlock Name="EnableBody" Grid.Row="1" Grid.Column="1" Margin="16,8,0,0" Foreground="#D5E0ED" FontSize="13" LineHeight="21"
+                           TextWrapping="Wrap"/>
+              </Grid>
+            </Border>
+            <TextBlock Name="ManualAdvice" Text="{DynamicResource Text.ManualAdvice}" Margin="0,10,0,0" LineHeight="20"
+                       Foreground="{StaticResource GuideInk}" TextWrapping="Wrap"/>
+            <TextBlock Name="LayerAssets" Text="{DynamicResource Text.LayerAssets}" Margin="0,10,0,0" LineHeight="20"
+                       Foreground="#D5E0ED" TextWrapping="Wrap"/>
+            <CheckBox Name="RememberLayers" Style="{StaticResource OptionSwitch}" Margin="0,8,0,0"
+                      HorizontalAlignment="Left" Content="{DynamicResource Text.LayerRemember}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
     </Border>
   </Grid>
 </Grid>

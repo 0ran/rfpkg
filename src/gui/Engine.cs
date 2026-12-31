@@ -15,6 +15,8 @@ public class Report {
     public string result { get; set; }
     public string details { get; set; }
     public string sourceInfo { get; set; }
+    public string recovery { get; set; }
+    public string layerInfo { get; set; }
 }
 
 // One UTF-8 file per attempt. A log I/O failure must never discard a conversion.
@@ -66,7 +68,7 @@ internal sealed class ConversionLog : IDisposable {
         return removed;
     }
 
-    public ConversionLog(string home, string pkg, string destination, bool repair) {
+    public ConversionLog(string home, string pkg, string destination, bool repair, bool? layers) {
         try {
             string dir = Directory.CreateDirectory(Path.Combine(home, "logs")).FullName;
             string label = Path.GetFileNameWithoutExtension(pkg);
@@ -81,6 +83,7 @@ internal sealed class ConversionLog : IDisposable {
             Write("RFPKG "+typeof(Engine).Assembly.GetName().Version);
             Write("输入  "+pkg);
             Write("保存位置  "+destination);
+            Write("深度逆向  "+(layers==true?"开":layers==false?"关":"关（检测到调用时询问）"));
             Write("修复木偶和贴图  "+(repair?"开":"关"));
         } catch(Exception ex) { Error=ex.Message; }
     }
@@ -127,16 +130,18 @@ public sealed class Engine : IDisposable {
         if(path.Contains("\"")) throw new ArgumentException("路径中包含双引号");
         return "\"" + path + (path.EndsWith("\\") ? "\\" : "") + "\"";
     }
-    public Report Run(string pkg, string destination, bool repair, Action<Report> onProgress, Action<string> log=null) {
+    public Report Run(string pkg, string destination, bool repair, bool? layers, Func<bool,bool> askLayers,
+                      Action<Report> onProgress, Action<string> log=null) {
         Report final = null;
         var errors = new StringBuilder();
         var json = new JavaScriptSerializer();
         var config = new ProcessStartInfo {
             FileName = Path.Combine(folder, "python.exe"), WorkingDirectory = folder,
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+            RedirectStandardInput = !layers.HasValue,
             RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
-            Arguments = "-B -X utf8 -u -m src.engine.worker " + Quote(pkg) + " " + Quote(destination) + (repair ? " 1" : " 0")
+            Arguments = "-B -X utf8 -u -m src.engine.worker " + Quote(pkg) + " " + Quote(destination) + (repair ? " 1" : " 0") + (layers==true ? " 1" : layers==false ? " 0" : " ask")
         };
         config.EnvironmentVariables["RFPKG_DEBUG"]=log==null?"0":"1";
         using(var proc = new Process { StartInfo = config }) {
@@ -150,12 +155,22 @@ public sealed class Engine : IDisposable {
                     continue;
                 }
                 var status = json.Deserialize<Report>(line.Substring(5));
+                if(status.stage==6 && !layers.HasValue) {
+                    // Wait on the worker thread. The UI dispatcher remains free to handle the choice.
+                    using(var input=proc.StandardInput) {
+                        layers=askLayers(status.recovery=="rig");
+                        input.WriteLine(layers.Value ? "1" : "0");
+                    }
+                    if(log!=null) log(status.message+(status.recovery=="rig"?"  深度逆向  ":"  图层还原  ")+(layers.Value?"开":"关"));
+                    continue;
+                }
                 if(log!=null) {
                     string tag=status.stage<0?"失败":status.stage!=5?"进度":
                         String.IsNullOrEmpty(status.details)?"完成":"完成（有警告）";
                     log(tag+"  "+status.message);
                     if(!String.IsNullOrEmpty(status.details)) log((status.stage<0?"错误  ":"解包警告  ")+status.details);
                     if(!String.IsNullOrEmpty(status.sourceInfo)) log("源工程信息  "+status.sourceInfo);
+                    if(!String.IsNullOrEmpty(status.layerInfo)) log("转换详情  "+status.layerInfo);
                     if(!String.IsNullOrEmpty(status.result)) log("结果  "+status.result);
                 }
                 if(status.stage == 5 || status.stage == -1) final = status;

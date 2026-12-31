@@ -51,6 +51,31 @@ def make_reports(tmp):
             {"title": case, "type": "scene", "file": "scene.json", "general": {"properties": props}}),
             encoding="utf-8")
 
+def make_layer_cases(tmp):
+    script = ("const asset=engine.registerAsset('models/tree.json');\n"
+              "export function init(){thisScene.createLayer({image:asset,origin:new Vec3(1,2,0)});}")
+    for case in ("plain", "forest", "river", "lake", "hill", "cloud"):
+        pkg = tmp / case / "scene.pkg"
+        code = "/* "+script+" */" if case == "plain" else script
+        if case == "forest":
+            code = script.splitlines()[0]
+        if case in ("hill", "cloud"):
+            code += """
+const mat=engine.registerAsset('materials/tree.json',true);
+const rig={"bones":[{"name":"root"}],"slots":[{"name":"bud"}],"skins":{"default":{}},"animations":{"turn":{}}};
+function mesh(){return thisScene.createModelData({});}"""
+        scene = {"objects": [{"id": 1, "angles": {"script": code}}]}
+        make_package(pkg, {
+            "scene.json": json.dumps(scene).encode(),
+            "models/tree.json": b'{"material":"materials/tree.json"}',
+            "materials/tree.json": b'{"passes":[{"textures":["tree"]}]}',
+            "materials/tree.tex": b"TEXV0004\0"+struct.pack("<10I", 0, 0, 1, 1, 1, 1, 1, 1, 1, 4)+bytes(4),
+        })
+        pkg.with_name("project.json").write_text(json.dumps({
+            "title": case, "type": "scene", "file": "scene.json", "general": {"properties": {}}
+        }), encoding="utf-8")
+
+
 def run(tmp):
     library = tmp / "订阅"
     library.mkdir()
@@ -66,6 +91,7 @@ def run(tmp):
     (tmp / "甲/assets").mkdir()
     (tmp / "甲/assets/背景.png").write_bytes(b"plain extraction")
     make_reports(tmp)
+    make_layer_cases(tmp)
     portable = tmp / "单文件 便携包"
     portable.mkdir()
     binary = portable / EXE.name

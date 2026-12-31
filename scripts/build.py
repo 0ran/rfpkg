@@ -10,6 +10,11 @@ import sys
 import tempfile
 import zipfile
 
+if __package__:
+    from .preflight import check_executable, check_payload, check_dist, preflight
+else:
+    from preflight import check_executable, check_payload, check_dist, preflight
+
 ROOT = Path(__file__).resolve().parents[1]
 GUI = ROOT / "src/gui"
 PY = Path(sys.base_prefix)
@@ -46,8 +51,18 @@ def engine(out):
                 rel = src.relative_to(site)
                 if not src.is_file() or set(rel.parts) & {"tests", "__pycache__", "include", "benchmarks"}:
                     continue
+                # Texture decoding needs no FreeType font renderer.
+                if directory == "PIL" and src.match("_imagingft*.pyd"):
+                    continue
                 if src.suffix.lower() in {".py", ".dll", ".pyd", ".txt"}:
                     z.write(src, "Lib/" + rel.as_posix())
+        for dep in ("tree-sitter", "tree-sitter-javascript"):
+            package = distribution(dep)
+            for item in package.files:
+                if item.parts[0] == dep.replace("-", "_") and item.suffix in (".py", ".pyd"):
+                    z.write(package.locate_file(item), "Lib/" + item.as_posix())
+                elif "licenses" in item.parts:
+                    z.write(package.locate_file(item), "licenses/" + dep + "/" + item.name)
         for dep in ("numpy", "pillow"):
             dist = distribution(dep)
             licenses = dist.locate_file(f"{dist.name}-{dist.version}.dist-info/licenses")
@@ -56,7 +71,8 @@ def engine(out):
             for file in licenses.rglob("*"):
                 if file.is_file():
                     z.write(file, "licenses/" + dep + "/" + file.relative_to(licenses).as_posix())
-        for name in ("textures.py", "repair.py", "model.py", "puppet.py", "worker.py"):
+        for name in ("textures.py", "repair.py", "model.py", "puppet.py", "worker.py", "dynamic.py",
+                     "pose.py", "skinned.py", "bake.py", "playback.py", "scenejs.py"):
             z.write(ROOT / "src/engine" / name, "src/engine/" + name)
         z.write(ROOT / "templates/scene/project.json", "templates/scene/project.json")
         codec = distribution("lz4")
@@ -88,6 +104,7 @@ def build(tmp):
     subprocess.run([str(renderer), str(GUI / "Logo.xaml"), str(icon)], check=True)
     payload = tmp / "engine.zip"
     engine(payload)
+    check_payload(payload)
     target = tmp / EXE.name
     opts = ["/target:winexe", "/win32icon:" + str(icon), "/win32manifest:" + str(GUI/"app.manifest")]
     if GITHUB_REPOSITORY:
@@ -98,11 +115,21 @@ def build(tmp):
     for file in (payload, GUI / "Main.xaml", GUI / "Logo.xaml", GUI / "PuppetRig.xaml", icon):
         opts.append(f"/resource:{file},{file.name}")
     compile_cs(target, ["App.cs", "Engine.cs", "FolderPicker.cs", "ProjectLinks.cs", "Language.cs", config], opts)
+    check_executable(target)
+    check_dist(EXE.parent)
+    EXE.parent.mkdir(exist_ok=True)
     os.replace(target, EXE)
     print(EXE, f"{EXE.stat().st_size/1048576:.1f} MiB")
 
 
 if __name__ == "__main__":
-    EXE.parent.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=EXE.parent) as tmp:
+    try:
+        preflight(ROOT)
+    except (OSError, ValueError) as exc:
+        sys.exit(f"Build preflight failed: {exc}")
+    if sys.argv[1:] == ["--check"]:
+        sys.exit(0)
+    if sys.argv[1:]:
+        sys.exit("Usage: python scripts/build.py [--check]")
+    with tempfile.TemporaryDirectory(dir=ROOT, prefix="rfpkg-stage-") as tmp:
         build(Path(tmp))

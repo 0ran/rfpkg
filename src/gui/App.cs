@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -21,7 +22,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("RFPKG")]
 [assembly: AssemblyCompany("Hope麻匪")]
 [assembly: AssemblyDescription("Wallpaper Engine 场景工程重建、木偶动画还原与贴图修复")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 [DataContract]
 class Meta {
@@ -64,6 +65,10 @@ public partial class Studio {
             CaptionHeight=0, GlassFrameThickness=new Thickness(0), CornerRadius=new CornerRadius(0),
             ResizeBorderThickness=new Thickness(5), UseAeroCaptionButtons=false
         });
+        // At compact widths leave the log action's icon, tooltip and accessible name intact.
+        Get<Border>("ActionBar").SizeChanged += (s,e) =>
+            Visible(Get<TextBlock>("ClearLabel"), e.NewSize.Width >= 700);
+        UI.PreviewMouseDown += ReleaseButtonFocus;
         Get<Grid>("Bar").MouseLeftButtonDown += (s,e) => {
             if (e.ClickCount == 2) Host.WindowState = Host.WindowState==WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
             else if(e.LeftButton==MouseButtonState.Pressed) Host.DragMove();
@@ -79,16 +84,30 @@ public partial class Studio {
                 if(MessageBox.Show(Host,L("处理完当前文件后退出？剩余任务将取消。","Exit after the current file? Remaining jobs will be canceled."),L("正在解包","Extracting"),
                                    MessageBoxButton.YesNo, MessageBoxImage.Question)==MessageBoxResult.Yes) {
                     stopping=true;
+                    AnswerLayers(false,false);
                     if(!busy) Host.Dispatcher.BeginInvoke(new Action(Host.Close));
                     else Refresh();
                 }
             }
         };
-        var guide=Get<System.Windows.Controls.Primitives.ToggleButton>("GuideToggle");
+        var guide=Get<ToggleButton>("GuideToggle");
         guide.Checked+=(s,e)=>ShowGuide(true);
         guide.Unchecked+=(s,e)=>ShowGuide(false);
         Btn("CloseGuide").Click+=(s,e)=>{ guide.IsChecked=false; guide.Focus(); };
+        var layers=Get<ToggleButton>("RecoverLayers");
+        layers.Checked+=(s,e)=>{
+            // A confirmation can set the switch without opening the prompt a second time.
+            if(LayerPromptOpen) return;
+            layers.IsChecked=false;
+            ShowLayerPrompt();
+        };
+        Btn("RecoverOnce").Click+=(s,e)=>AnswerLayers(true);
+        Btn("SkipLayers").Click+=(s,e)=>AnswerLayers(false);
         Host.PreviewKeyDown += (s,e) => {
+            if(LayerPromptOpen) {
+                if(e.Key==Key.Escape) { AnswerLayers(false,false); e.Handled=true; }
+                return;
+            }
             if(PanelOpen) {
                 if(e.Key==Key.Escape) { BackOrClose(); e.Handled=true; }
                 return;
@@ -115,18 +134,28 @@ public partial class Studio {
         };
         Btn("Start").Click += async (s,e) => await Execute();
         UI.PreviewDragOver += (s,e) => {
-            bool ok=!busy && !PanelOpen && e.Data.GetDataPresent(DataFormats.FileDrop);
+            bool ok=!busy && !PanelOpen && !LayerPromptOpen && e.Data.GetDataPresent(DataFormats.FileDrop);
             e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
             Visible(Get<Border>("DropHighlight"),ok); e.Handled=true;
         };
         UI.PreviewDragLeave += (s,e) => Visible(Get<Border>("DropHighlight"),false);
         UI.PreviewDrop += (s,e) => {
             Visible(Get<Border>("DropHighlight"),false);
-            if (!busy && !PanelOpen && e.Data.GetDataPresent(DataFormats.FileDrop))
+            if (!busy && !PanelOpen && !LayerPromptOpen && e.Data.GetDataPresent(DataFormats.FileDrop))
                 Add((string[])e.Data.GetData(DataFormats.FileDrop));
             e.Handled=true;
         };
         Refresh();
+    }
+
+    void ReleaseButtonFocus(object sender, MouseButtonEventArgs e) {
+        if(e.ChangedButton!=MouseButton.Left || !(FocusManager.GetFocusedElement(Host) is ButtonBase)) return;
+        // Template children (including icons) belong to their interactive parent.
+        for(var hit=e.OriginalSource as DependencyObject; hit is Visual; hit=VisualTreeHelper.GetParent(hit))
+            if(hit is ButtonBase || hit is TextBoxBase || hit is ScrollBar || hit is Thumb) return;
+
+        var surface=Get<Grid>(LayerPromptOpen?"LayerPrompt":PanelOpen?"Overlay":"Workspace");
+        FocusManager.SetFocusedElement(Host,surface);
     }
 
     void ShowGuide(bool show) {
@@ -180,7 +209,7 @@ public partial class Studio {
     public void Add(IEnumerable<string> inputs) {
         if(busy) return;
         Error(null);
-        Get<System.Windows.Controls.Primitives.ToggleButton>("GuideToggle").IsChecked=false;
+        Get<ToggleButton>("GuideToggle").IsChecked=false;
         int duplicates=0, ignored=0;
         foreach(var input in inputs) {
             try {
@@ -259,7 +288,7 @@ public partial class Studio {
         int warnings=jobs.Count(j=>j.Warning);
         int sources=jobs.Count(j=>j.HasSourceInfo);
         Visible(Get<Grid>("Empty"),count==0); Visible(Get<Grid>("Queue"),count>0);
-        foreach(var key in new[]{"Clear","MoreFiles","MoreFolders","Repair","Change","Auto","DebugLog","ClearLogs"})
+        foreach(var key in new[]{"Clear","MoreFiles","MoreFolders","Repair","RecoverLayers","Change","Auto","DebugLog","ClearLogs"})
             Get<FrameworkElement>(key).IsEnabled=!busy;
         foreach(var job in jobs) job.RemoveBtn.IsEnabled=!busy;
         Btn("Start").IsEnabled=!busy && count>0;
@@ -289,15 +318,94 @@ public partial class Studio {
         Get<TextBlock>("Ratio").Text=busy? (done+failed)+" / "+count:"";
     }
 
+    TaskCompletionSource<bool> layerAnswer;
+    bool? batchLayers, batchRig;
+    bool askingRig;
+    bool LayerPromptOpen { get { return Get<Grid>("LayerPrompt").Visibility==Visibility.Visible; } }
+
+    Task<bool> AskLayers(Job job, bool more, bool rig) {
+        if(stopping) return Task.FromResult(false);
+        var choice=rig ? batchRig : batchLayers;
+        if(choice.HasValue) return Task.FromResult(choice.Value);
+        var answer=new TaskCompletionSource<bool>();
+        layerAnswer=answer;
+        askingRig=rig;
+        ShowLayerPrompt(job,more,rig);
+        return answer.Task;
+    }
+
+    void ShowLayerPrompt(Job job=null, bool more=false, bool rig=false) {
+        bool manual=job==null;
+        var label=Get<TextBlock>("LayerProject");
+        label.Text=manual ? "" : job.SourceTitle;
+        label.ToolTip=manual ? null : job.Input;
+        Visible(label,!manual);
+        Get<TextBlock>("LayerHeading").SetResourceReference(TextBlock.TextProperty,
+            manual || rig ? "Text.LayerQuestion" : "Text.RestoreQuestion");
+        Get<TextBlock>("LayerReason").SetResourceReference(TextBlock.TextProperty,
+            manual?"Text.LayerOverview":rig?"Text.RigReason":"Text.LayerReason");
+        Get<TextBlock>("LayerAction").SetResourceReference(TextBlock.TextProperty,
+            manual?"Text.LayerManualAction":rig?"Text.RigAction":"Text.LayerAction");
+        Visible(Get<TextBlock>("LayerAdvice"),rig);
+        Visible(Get<TextBlock>("ManualAdvice"),manual);
+        Visible(Get<TextBlock>("LayerAssets"),!manual && !rig);
+        Get<TextBlock>("SkipLabel").SetResourceReference(TextBlock.TextProperty,
+            manual?"Text.RestoreLabel":"Text.LayerSkip");
+        Get<TextBlock>("EnableLabel").SetResourceReference(TextBlock.TextProperty,
+            manual?"Text.RigLabel":"Text.LayerEnable");
+        Get<TextBlock>("SkipBody").SetResourceReference(TextBlock.TextProperty,
+            manual?"Text.RestoreBody":"Text.LayerSkipBody");
+        Get<TextBlock>("EnableBody").SetResourceReference(TextBlock.TextProperty,
+            manual?"Text.RigBody":rig?"Text.LayerEnableBody":"Text.RestoreEnableBody");
+        Btn("SkipLayers").SetResourceReference(ContentControl.ContentProperty,
+            manual?"Text.LayerOff":"Text.LayerSkip");
+        Btn("RecoverOnce").SetResourceReference(ContentControl.ContentProperty,
+            manual?"Text.LayerOn":"Text.LayerEnable");
+        var remember=Get<CheckBox>("RememberLayers");
+        remember.IsChecked=false;
+        Visible(remember,more);
+        Get<Grid>("Workspace").IsEnabled=false;
+        Get<Grid>("Overlay").IsEnabled=false;
+        Visible(Get<Grid>("LayerPrompt"),true);
+        Get<ScrollViewer>("LayerScroll").ScrollToTop();
+        Btn("SkipLayers").Focus();
+    }
+
+    void AnswerLayers(bool enable, bool confirmed=true) {
+        if(!LayerPromptOpen) return;
+        var answer=layerAnswer;
+        if(confirmed) {
+            if(answer==null) Get<ToggleButton>("RecoverLayers").IsChecked=enable;
+            else if(Get<CheckBox>("RememberLayers").IsChecked==true) {
+                if(askingRig) batchRig=enable;
+                else batchLayers=enable;
+            }
+        }
+        layerAnswer=null;
+        Visible(Get<Grid>("LayerPrompt"),false);
+        Get<Grid>("Overlay").IsEnabled=true;
+        Get<Grid>("Workspace").IsEnabled=!PanelOpen;
+        if(answer==null) Get<ToggleButton>("RecoverLayers").Focus();
+        else {
+            if(PanelOpen) Btn("Dismiss").Focus();
+            else Get<Grid>("Workspace").Focus();
+            answer.SetResult(enable);
+        }
+    }
+
     public async Task Execute() {
-        if(busy || jobs.Count==0) return;
-        Get<System.Windows.Controls.Primitives.ToggleButton>("GuideToggle").IsChecked=false;
+        if(busy || LayerPromptOpen || jobs.Count==0) return;
+        Get<ToggleButton>("GuideToggle").IsChecked=false;
         var pending=jobs.Where(j=>!j.Done).ToList();
         if(pending.Count==0) { Open(ResultFolder(jobs)); return; }
         string outputDirectory=destination;
         busy=true; Error(null);
         foreach(var job in pending) job.Reset();
         Refresh();
+        // A manual opt-in authorizes matching projects. Otherwise ask on detection.
+        batchLayers=batchRig=null;
+        bool? layers=Get<ToggleButton>("RecoverLayers").IsChecked==true
+            ? (bool?)true : null;
         bool fix=Get<CheckBox>("Repair").IsChecked==true;
         bool debug=Get<CheckBox>("DebugLog").IsChecked==true;
         Engine engine=null;
@@ -307,13 +415,14 @@ public partial class Studio {
                 if(stopping) break;
                 Refresh();
                 job.Row.BringIntoView();
-                var log=debug ? new ConversionLog(home,job.Input,outputDirectory,fix) : null;
+                var log=debug ? new ConversionLog(home,job.Input,outputDirectory,fix,layers) : null;
                 try {
                     if(log!=null) job.ShowLog(log.FilePath);
                     if(engine==null) engine=await Task.Run(()=>new Engine());
                     job.Status("正在读取文件",0);
                     var progress=new Progress<Report>(r=>{ if(!job.Done && !job.Failed) job.Status(r.message,r.stage); });
-                    var result=await Task.Run(()=>engine.Run(job.Input,outputDirectory,fix,
+                    var result=await Task.Run(()=>engine.Run(job.Input,outputDirectory,fix,layers,
+                                       rig=>Host.Dispatcher.Invoke(()=>AskLayers(job,job!=pending.Last(),rig)).GetAwaiter().GetResult(),
                                        r=>((IProgress<Report>)progress).Report(r),
                                        log==null?null:new Action<string>(log.Write)));
                     job.Finish(result);
@@ -363,8 +472,10 @@ public class Job {
     readonly Border progress;
     readonly ColumnDefinition filled, remaining;
     readonly string sourceTitle, sourceInfo;
+    public string SourceTitle { get { return sourceTitle; } }
     readonly Studio studio;
     string details, rawStatus;
+    bool hasLayerInfo;
 
     static string Title(string file) {
         string stem=Path.GetFileNameWithoutExtension(file);
@@ -450,7 +561,8 @@ public class Job {
         logButton.Click+=(s,e)=>studio.OpenLog((string)logButton.Tag);
         notice=new Button { Style=style };
         notice.Click+=(s,e)=>MessageBox.Show(studio.Host,studio.TranslateDetails(details),
-            Failed?studio.L("解包失败","Extraction failed"):Warning?studio.L("解包警告","Warnings"):studio.L("源工程属性","Source properties"),
+            Failed?studio.L("解包失败","Extraction failed"):Warning?studio.L("解包警告","Warnings"):
+            hasLayerInfo?studio.L("转换详情","Conversion details"):studio.L("源工程属性","Source properties"),
             MessageBoxButton.OK,Failed?MessageBoxImage.Error:Warning?MessageBoxImage.Warning:MessageBoxImage.Information);
         open=new Button { Style=style, Foreground=Studio.ColorOf("#66E8C9"), FontWeight=FontWeights.DemiBold };
         open.Click+=(s,e)=>studio.Open(Result);
@@ -468,7 +580,7 @@ public class Job {
         logButton.Content=studio.L("日志","Log");
         RemoveBtn.ToolTip=studio.L("从列表移除","Remove from queue");
         AutomationProperties.SetName(RemoveBtn,studio.L("移除 ","Remove ")+sourceTitle);
-        bool notes=HasSourceInfo && !Warning;
+        bool notes=HasSourceInfo && !Warning && !hasLayerInfo;
         notice.Content=notes?studio.L("属性说明","Notes"):studio.L("详情","Details");
         notice.ToolTip=notes?studio.L("查看源文件中的属性引用，导出的属性表与原表一致","Source references. Exported properties match the original."):null;
         if(Done) path.Text=studio.L("来源   ","Source   ")+Input;
@@ -487,7 +599,7 @@ public class Job {
 
     public void Reset() {
         ShowLog(null);
-        Done=Failed=Warning=HasSourceInfo=false;
+        Done=Failed=Warning=HasSourceInfo=hasLayerInfo=false;
         Result=details=null;
         notice.Foreground=Studio.ColorOf("#F5C884");
         title.Text=sourceTitle; title.ToolTip=sourceTitle;
@@ -515,9 +627,14 @@ public class Job {
         }
         Done=true; Result=report.result; details=report.details;
         Warning=!String.IsNullOrWhiteSpace(details);
+        hasLayerInfo=!String.IsNullOrWhiteSpace(report.layerInfo);
+        if(hasLayerInfo) {
+            details=(Warning?details+"\n\n":"")+report.layerInfo;
+            if(!Warning) notice.Foreground=Studio.ColorOf("#93C9FF");
+        }
         HasSourceInfo=!String.IsNullOrWhiteSpace(report.sourceInfo);
         if(HasSourceInfo) {
-            if(Warning) details+="\n\n源工程属性\n"+report.sourceInfo;
+            if(Warning || hasLayerInfo) details+="\n\n源工程属性\n"+report.sourceInfo;
             else {
                 details=report.sourceInfo;
                 notice.Foreground=Studio.ColorOf("#93C9FF");
@@ -526,7 +643,7 @@ public class Job {
         title.Text=Path.GetFileName(Result); title.ToolTip=Result;
         path.ToolTip=Input;
         open.ToolTip=Result;
-        Studio.Visible(open,true); Studio.Visible(notice,Warning || HasSourceInfo);
+        Studio.Visible(open,true); Studio.Visible(notice,Warning || HasSourceInfo || hasLayerInfo);
         Status((Warning?"有警告   ·   ":"已完成   ·   ")+report.message,5);
     }
 

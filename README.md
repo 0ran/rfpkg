@@ -12,6 +12,16 @@ RFPKG turns Wallpaper Engine scene packages (`.pkg`) into projects you can open 
 - **Textures and video** — Extract images, sprite sheets and embedded videos from TEX files. Repair direction and normal maps.
 - **Project settings** — Preserve existing custom properties and translations, copy external assets and flag missing references.
 
+## Deep analysis
+
+Some wallpapers use `.registerAsset()` to register assets and create layers during playback. These layers may be missing from the editor’s layer list.
+
+**Deep analysis** is off by default. Asset registration alone triggers a **Recover layers?** prompt. Supported images without known positions are arranged in a preview grid. Check **Details** for the assets found. If a supported dynamic rig is detected, a single **Deep analysis** prompt covers both layers and experimental puppet recovery.
+
+Batch decisions are remembered separately for each prompt type. Enable the top switch beforehand to select the appropriate method automatically without further prompts.
+
+Stop the preview to inspect recovered layers. For supported rigs and draw loops, RFPKG creates editable puppets and adds **Native playback** to the controller script. Turn it off to restore the original renderer. Other scripts retain their original playback. Shading, clipping, physics and interaction may differ.
+
 ## How puppet animation is recovered
 
 RFPKG reads each bone’s position, rotation and scale at each sampled frame in the compiled `.mdl` file and uses those values to rebuild an editable timeline.
@@ -31,6 +41,10 @@ Requires 64-bit Windows and .NET Framework 4.8.
 ## Open a project in Wallpaper Editor
 
 Copy the **entire exported project folder** into `projects\myprojects` inside your Wallpaper Engine installation. For a project called Starry Sky, the resulting path should be `myprojects\Starry Sky\project.json`.
+
+## Building RFPKG
+
+After [setting up the build environment](docs/dependencies.md), run `python -B scripts/build.py`. Use and share the same `dist/RFPKG.exe`. Share only the executable to keep local settings, logs and exports private.
 
 ## Author and credits
 

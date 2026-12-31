@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 #if GITHUB_RELEASES
@@ -63,13 +64,18 @@ class Smoke {
         }
     }
     static string images;
-    static void Capture(Studio app, string name, int w=800, int h=540) {
+    static void Layout(Studio app, int w, int h) {
         var ui=app.UI;
         ui.Measure(new Size(w,h));
         ui.Arrange(new Rect(0,0,w,h));
         ui.UpdateLayout();
+    }
+
+    static void Capture(Studio app, string name, int w=800, int h=540, int dpi=96) {
+        Layout(app,w,h);
         if(images=="") return;
-        var bmp=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+        var ui=app.UI;
+        var bmp=new RenderTargetBitmap((int)Math.Ceiling(w*dpi/96.0),(int)Math.Ceiling(h*dpi/96.0),dpi,dpi,PixelFormats.Pbgra32);
         bmp.Render(ui);
         var png=new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bmp));
@@ -100,16 +106,52 @@ class Smoke {
               button.Name+" focus border must fit inside the header");
     }
 
-    static void CheckBottomRow(Studio studio) {
-        var debug=studio.Get<CheckBox>("DebugLog");
-        var clear=studio.Btn("ClearLogs");
-        var guide=studio.Get<FrameworkElement>("GuideToggle");
-        var row=(StackPanel)debug.Parent;
-        int index=row.Children.IndexOf(debug);
-        Check(row.Children.IndexOf(clear)==index+1 && row.Children.IndexOf(guide)==index+2 &&
-              clear.ActualWidth>0 && clear.TranslatePoint(new Point(clear.ActualWidth,0),guide).X<=0 &&
-              guide.TranslatePoint(new Point(guide.ActualWidth,0),studio.Btn("Start")).X<0,
-              "Debug log, Clear logs and User guide must fit in order");
+    static void CheckBlankClick(Studio studio, Button button, FrameworkElement blank, string surface) {
+        FocusManager.SetFocusedElement(studio.Host,button);
+        foreach(var source in new UIElement[]{VisualChild<ContentPresenter>(button),blank}) {
+            var click=new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left) {
+                RoutedEvent=Mouse.PreviewMouseDownEvent
+            };
+            source.RaiseEvent(click);
+            var expected=source==blank ? (UIElement)studio.Get<Grid>(surface) : button;
+            Check(!click.Handled && FocusManager.GetFocusedElement(studio.Host)==expected,
+                  "Blank click should release button focus only on "+surface);
+        }
+    }
+
+    static void CheckToolbars(Studio studio) {
+        foreach (var names in new[] {
+            new[]{"VersionLabel","RecoverLayers","Language","Settings","MinBtn","CloseBtn"},
+            new[]{"Repair","DebugLog","ClearLogs","GuideToggle","Start"}
+        }) {
+            double right=0;
+            foreach(var name in names) {
+                var control=studio.Get<FrameworkElement>(name);
+                var origin=control.TranslatePoint(new Point(),studio.UI);
+                var clip=VisualTreeHelper.GetClip(control);
+                Check(control.ActualWidth>0 && origin.X>=right-.5 && origin.Y>=0 &&
+                      origin.X+control.ActualWidth<=studio.UI.ActualWidth-.5 &&
+                      origin.Y+control.ActualHeight<=studio.UI.ActualHeight-.5 &&
+                      (clip==null || clip.Bounds.Contains(new Rect(control.RenderSize))),
+                      name+" exceeds toolbar bounds or overlaps at "+studio.UI.ActualWidth+" DIP: "+
+                      origin+" previous "+right+" size "+control.RenderSize+" clip "+(clip==null?"none":clip.Bounds.ToString()));
+                right=origin.X+control.ActualWidth;
+                if(name=="Start") {
+                    var bar=studio.Get<Border>("ActionBar");
+                    Check(Math.Abs(right-(bar.ActualWidth-bar.Padding.Right))<=1.1,
+                          "Primary button clipped at "+studio.UI.ActualWidth+" DIP: right edge "+right);
+                    Check(studio.Get<TextBlock>("ClearLabel").Visibility==
+                          (bar.ActualWidth>=700 ? Visibility.Visible : Visibility.Collapsed),"Compact log action");
+                }
+            }
+        }
+    }
+
+    static void CheckResize(Studio studio) {
+        foreach(int width in new[]{630,631,654,680,699,700,701,716,748,799,800,1024,1280,699,630}) {
+            Layout(studio,width,510);
+            CheckToolbars(studio);
+        }
     }
 
     static void CheckScroll(Studio studio) {
@@ -171,13 +213,49 @@ class Smoke {
         string first=Path.Combine(a,"one.pkg"), second=Path.Combine(b,"two.pkg");
         string custom=Path.Combine(root,"自选 位置");
         string initial=path.Text;
+        var layers=studio.Get<System.Windows.Controls.Primitives.ToggleButton>("RecoverLayers");
+        Check(studio.Btn("LayerHelp")==null,"No separate question-mark button");
+        Check(layers.IsChecked==false && (string)layers.Content=="深度逆向" && ((string)layers.ToolTip).Contains("确认"),"Layer recovery defaults");
+        Capture(studio,"start-125",800,540,120);
         Capture(studio,"start");
-        CheckBottomRow(studio);
+        CheckBlankClick(studio,clearLogs,studio.Get<Border>("ActionBar"),"Workspace");
+        CheckBlankClick(studio,studio.Btn("Language"),studio.Get<Grid>("Bar"),"Workspace");
+        CheckToolbars(studio);
         Capture(studio,"compact",630,510);
-        CheckBottomRow(studio);
+        CheckResize(studio);
         var guide=studio.Get<System.Windows.Controls.Primitives.ToggleButton>("GuideToggle");
         var guidePage=studio.Get<Border>("GuidePage");
         Check(guide.IsChecked==false && guidePage.Visibility==Visibility.Collapsed,"Guide off on startup");
+        var panel=studio.Get<Grid>("LayerPrompt");
+        var title=studio.Get<TextBlock>("LayerHeading");
+        layers.IsChecked=true;
+        Capture(studio,"layer-help",800,540,120);
+        CheckBlankClick(studio,studio.Btn("SkipLayers"),studio.Get<Border>("LayerDialog"),"LayerPrompt");
+        CheckLayerDialog(studio);
+        Check(panel.Visibility==Visibility.Visible && title.Text=="是否开启深度逆向？" &&
+              studio.Get<TextBlock>("LayerProject").Visibility==Visibility.Collapsed &&
+              studio.Get<CheckBox>("RememberLayers").Visibility==Visibility.Collapsed &&
+              guidePage.Visibility==Visibility.Collapsed && layers.IsChecked==false,"Shared manual prompt");
+        Capture(studio,"layer-help-compact",630,510);
+        CheckLayerDialog(studio);
+        Click(studio.Btn("RecoverOnce"));
+        Check(layers.IsChecked==true && panel.Visibility==Visibility.Collapsed,"Enable after confirmation");
+        layers.IsChecked=false;
+        Check(panel.Visibility==Visibility.Collapsed,"Disable without prompting");
+        layers.IsChecked=true;
+        Check(panel.Visibility==Visibility.Visible && layers.IsChecked==false,"Wait for confirmation");
+        Click(studio.Btn("SkipLayers"));
+        Check(layers.IsChecked==false && panel.Visibility==Visibility.Collapsed,"Decline activation");
+        Click(studio.Btn("Language"));
+        layers.IsChecked=true;
+        Capture(studio,"layer-help-en",630,510,120);
+        CheckLayerDialog(studio);
+        Check(title.Text=="Enable deep analysis?" && layers.IsChecked==false,"English switch prompt");
+        Click(studio.Btn("RecoverOnce"));
+        Check(layers.IsChecked==true && panel.Visibility==Visibility.Collapsed,"Confirm activation");
+        layers.IsChecked=false;
+        Check(panel.Visibility==Visibility.Collapsed,"Turning off should never prompt");
+        Click(studio.Btn("Language"));
         guide.IsChecked=true;
         Capture(studio,"guide");
         Check(guidePage.Visibility==Visibility.Visible &&
@@ -205,6 +283,7 @@ class Smoke {
         var compatibility=studio.Get<TextBlock>("Compatibility");
         Check(compatibility.Text=="兼容 Wallpaper Engine 2.9.74","Wallpaper Engine compatibility in Chinese");
         Capture(studio,"settings");
+        CheckBlankClick(studio,studio.Btn("Dismiss"),overlay,"Overlay");
         CheckHeaderButton(studio.Btn("Dismiss"));
         Capture(studio,"settings-compact",630,510);
         CheckHeaderButton(studio.Btn("Dismiss"));
@@ -222,10 +301,12 @@ class Smoke {
         CheckHeaderButton(studio.Btn("Back"));
         Check(studio.Get<TextBlock>("LicenseInfo").Text.Contains("RFPKG by Hope麻匪"),"English notices");
         Click(studio.Btn("Dismiss"));
+        Check((string)layers.Content=="Deep analysis" && ((string)layers.ToolTip).Contains("Confirm"),"Layer recovery translation");
         Capture(studio,"start-en");
-        CheckBottomRow(studio);
+        CheckToolbars(studio);
+        Capture(studio,"compact-en-150",630,510,144);
         Capture(studio,"compact-en",630,510);
-        CheckBottomRow(studio);
+        CheckResize(studio);
         Click(studio.Btn("Language"));
         Check(studio.Host.Title.Contains("壁纸工程重建") && new TestStudio().Host.Title==studio.Host.Title,"Restore Chinese");
         Click(settings);
@@ -336,7 +417,13 @@ class Smoke {
         Capture(studio,"batch");
         var row=items.Children[0];
         string batch=path.Text;
+        layers.IsChecked=false;
         guide.IsChecked=true;
+        layers.IsChecked=true;
+        Click(studio.Btn("SkipLayers"));
+        Check(guidePage.Visibility==Visibility.Visible && guide.IsChecked==true && layers.IsChecked==false,
+              "Return to the guide after closing the prompt");
+        Console.WriteLine("PASS: blank-click focus release, enable confirmation and direct disable");
         guide.IsChecked=false;
         Check(items.Children.Count==2 && items.Children[0]==row && path.Text==batch,"Retain jobs after closing the guide");
         Console.WriteLine("PASS: bilingual guide, folder examples, close and queue retention");
@@ -364,7 +451,7 @@ class Smoke {
         Check(path.Text==home,"Restore automatic path");
         studio.Get<CheckBox>("Repair").IsChecked=false;
         var work=studio.Execute();
-        Check(!studio.Btn("Change").IsEnabled && !FindRemove(items.Children[0]).IsEnabled,"Lock while running");
+        Check(!layers.IsEnabled && !studio.Btn("Change").IsEnabled && !FindRemove(items.Children[0]).IsEnabled,"Lock while running");
         await work;
         Check(studio.openedFolder==null,"Batch completion must not open Explorer");
         Click(studio.Btn("Start"));
@@ -397,6 +484,7 @@ class Smoke {
         string logs=Path.Combine(home,"logs");
         var debug=studio.Get<CheckBox>("DebugLog");
         Check(debug.IsChecked==false && !Directory.Exists(logs),"Silent by default");
+        layers.IsChecked=false;
         debug.IsChecked=true;
         string broken=Path.Combine(root,"broken.pkg");
         File.WriteAllText(broken,"broken input");
@@ -408,6 +496,7 @@ class Smoke {
         Check(studio.openedFolder==null,"Partial success must not open Explorer");
         Console.WriteLine("PASS: single, batch and partial completion stay in app. Manual results still work.");
         var lines=Directory.GetFiles(logs,"*.log").Select(File.ReadAllText).ToList();
+        Check(lines.All(s=>s.Contains("深度逆向  关")),"Recovery option log");
         Check(lines.Count==2 && lines.Any(s=>s.Contains("完成") && s.Contains(first)) &&
               lines.Any(s=>s.Contains("失败") && s.Contains("ValueError") && s.Contains(broken)),"Success and failure logs");
         Capture(studio,"logs");
@@ -440,10 +529,102 @@ class Smoke {
         Console.WriteLine("PASS: version, empty/cancelled/locked/successful log cleanup, queue and unrelated files preserved");
     }
 
+    static void CheckLayerDialog(Studio studio) {
+        var panel=studio.Get<Grid>("LayerPrompt");
+        Check(panel.Visibility==Visibility.Visible,"Shared dialog visible");
+        var dialog=studio.Get<Border>("LayerDialog");
+        var skip=studio.Get<TextBlock>("SkipLabel");
+        var enable=studio.Get<TextBlock>("EnableLabel");
+        bool manual=studio.Get<TextBlock>("LayerProject").Visibility==Visibility.Collapsed;
+        bool rig=!manual && (studio.Get<TextBlock>("LayerHeading").Text=="是否开启深度逆向？" ||
+                             studio.Get<TextBlock>("LayerHeading").Text=="Enable deep analysis?");
+        var tip=studio.Get<TextBlock>("LayerTip");
+        Check(tip.Text=="如需在编辑器中学习制作，建议开启。如需使用 AI 分析原始工程及脚本逻辑，建议关闭。" ||
+              tip.Text.Contains("using AI to analyze the original project"),"Shared editor and AI guidance");
+        Check(tip.ActualHeight>0 && tip.TranslatePoint(new Point(0,tip.ActualHeight),studio.Btn("SkipLayers")).Y<=0,
+              "Shared guidance above actions");
+        Check((studio.Get<TextBlock>("ManualAdvice").Visibility==Visibility.Visible)==manual &&
+              (studio.Get<TextBlock>("LayerAdvice").Visibility==Visibility.Visible)==rig &&
+              (studio.Get<TextBlock>("LayerAssets").Visibility==Visibility.Visible)==(!manual && !rig),
+              "Only relevant guidance is shown");
+        Check(!String.IsNullOrWhiteSpace(studio.Get<TextBlock>("LayerAction").Text),"Missing recovery explanation");
+        if(manual) Check((skip.Text=="图层还原" && enable.Text=="木偶重建") ||
+                         (skip.Text=="Layers" && enable.Text=="Puppets"),"Manual overview");
+        else Check(skip.Text==(string)studio.Btn("SkipLayers").Content &&
+                   enable.Text==(string)studio.Btn("RecoverOnce").Content,"Action labels");
+        Check(skip.TranslatePoint(new Point(0,skip.ActualHeight),enable).Y<=0,"Explanation rows fit");
+        Check(dialog.ActualHeight+dialog.Margin.Top+dialog.Margin.Bottom<=panel.ActualHeight+1 &&
+              studio.Btn("RecoverOnce").TranslatePoint(new Point(0,studio.Btn("RecoverOnce").ActualHeight),dialog).Y<dialog.ActualHeight,
+              "Layer prompt and actions fit");
+    }
+
+    static async Task CheckLayerChoices(string home) {
+        var studio=new TestStudio();
+        var root=Path.GetDirectoryName(home);
+        var toggle=studio.Get<System.Windows.Controls.Primitives.ToggleButton>("RecoverLayers");
+        var panel=studio.Get<Grid>("LayerPrompt");
+        var remember=studio.Get<CheckBox>("RememberLayers");
+        for(int run=0;run<4;run++) {
+            if(run>0) Click(studio.Btn("Clear"));
+            if(run==1 || run==2) Click(studio.Btn("Language"));
+            var cases=run==0 ? new[]{"plain","forest","river","hill","lake","cloud"} :
+                run==1 ? new[]{"forest","hill","lake","cloud"} : run==2 ? new[]{"lake"} : new[]{"forest","lake"};
+            if(run==3) {
+                toggle.IsChecked=true;
+                Click(studio.Btn("RecoverOnce"));
+            }
+            var output=Directory.CreateDirectory(Path.Combine(root,"choice-"+run)).FullName;
+            studio.Add(cases.Select(name=>Path.Combine(root,name,"scene.pkg")));
+            studio.SetDestination(output);
+            var running=studio.Execute();
+            int prompts=0;
+            for(int i=0; !running.IsCompleted && i<1500; i++) {
+                await Task.Delay(20);
+                if(panel.Visibility!=Visibility.Visible) continue;
+                string current=studio.Get<TextBlock>("LayerProject").Text;
+                string expectedProject=run==2?"lake":prompts==0?"forest":run==0 && prompts==1?"river":"hill";
+                Check(current==expectedProject,"Unexpected layer prompt "+current);
+                bool rig=current=="hill";
+                var question=studio.Get<TextBlock>("LayerHeading").Text;
+                Check(question==(run==1?(rig?"Enable deep analysis?":"Recover layers?"):
+                                       (rig?"是否开启深度逆向？":"是否开启图层还原？")),"Wrong prompt "+question);
+                Check(!rig || studio.Get<TextBlock>("LayerAdvice").Text.Contains(run==1?"experimental":"实验阶段"),
+                      "Experimental warning only on rig");
+                Check(!remember.IsChecked.Value && !toggle.IsEnabled && !studio.Get<Grid>("Workspace").IsEnabled,
+                      "Remember should be off and queue locked");
+                Check((remember.Visibility==Visibility.Visible)==(run<2),"Offer batch choice only with more jobs");
+                Capture(studio,"choice-"+run+"-"+prompts,run==0?800:630,run==0?540:510,120);
+                CheckLayerDialog(studio);
+                Capture(studio,"small-choice-"+run+"-"+prompts,630,510);
+                CheckLayerDialog(studio);
+                remember.IsChecked=run==1 || (run==0 && prompts>=1);
+                Click(studio.Btn(run==0 && prompts==1?"RecoverOnce":"SkipLayers"));
+                prompts++;
+            }
+            Check(running.IsCompleted,"Layer decision stalled");
+            await running;
+            Check(prompts==(run==0?3:run==1?2:run==3?0:1) && toggle.IsChecked==(run==3) &&
+                  panel.Visibility==Visibility.Collapsed && studio.Get<Grid>("Workspace").IsEnabled,"Layer decision scope");
+            foreach(var name in cases) {
+                var scene=File.ReadAllText(Path.Combine(output,name+" - "+name,"scene.json"));
+                bool expected=run==3 || (run==0 && (name=="river" || name=="lake"));
+                Check(scene.Contains("RFPKG: editor rig")==expected,"Layer output "+run+" "+name);
+            }
+        }
+        Console.WriteLine("PASS: per-project prompt, batch apply/skip, reset and manual enable");
+    }
+
     static async Task CheckReports(string home) {
         var studio=new Studio();
         var root=Path.GetDirectoryName(home);
         var cases=new[]{"source","mixed","clean","no_metadata"};
+        var example=new Job(studio,Path.Combine(root,"clean","scene.pkg"));
+        example.Finish(new Report{stage=5,message="OK",result=root,layerInfo="可编辑木偶 2"});
+        var controls=(StackPanel)example.RemoveBtn.Parent;
+        Check(example.Done && !example.Warning && controls.Children.OfType<Button>()
+              .Any(b=>b.Visibility==Visibility.Visible && Equals(b.Content,"详情")),"Conversion notes must be accessible without a warning");
+        example.Finish(new Report{stage=5,message="OK",result=root,layerInfo="可编辑木偶 2",details="缺少资源"});
+        Check(example.Warning,"Conversion notes must not hide a warning");
         studio.Add(cases.Select(name=>Path.Combine(root,name,"scene.pkg")));
         studio.Get<CheckBox>("DebugLog").IsChecked=true;
         await studio.Execute();
@@ -475,6 +656,7 @@ class Smoke {
     static async Task Run(string[] args) {
         images=args.Length>2?args[2]:"";
         await CheckQueue(args[1]);
+        await CheckLayerChoices(args[1]);
         await CheckReports(args[1]);
         var batch=new Studio();
         batch.Add(new[]{Path.Combine(Path.GetDirectoryName(args[1]),"订阅")});
@@ -497,9 +679,12 @@ class Smoke {
         var task=studio.Execute();
         Check(!studio.Btn("Start").IsEnabled && !studio.Btn("Change").IsEnabled,"Job lock");
         Capture(studio,"busy",630,510);
+        CheckToolbars(studio);
         await task;
         Console.WriteLine(studio.Get<TextBlock>("Error").Text);
         Console.WriteLine(studio.Get<TextBlock>("Summary").Text);
+        Capture(studio,"retry-compact",630,510,120);
+        CheckToolbars(studio);
         Capture(studio,"mixed");
         Check(studio.Get<TextBlock>("StartText").Text=="重试失败项","One success and one failure expected");
         Check(Directory.GetFileSystemEntries(output).Length==1,"Clean up staging");

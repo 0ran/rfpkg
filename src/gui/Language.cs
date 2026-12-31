@@ -63,11 +63,50 @@ public partial class Studio {
         UI.Resources["Text.ResetTip"]=L("单个文件保存到原目录，多个文件保存到软件所在目录","Save one project beside its source, or a batch beside the app");
         UI.Resources["Text.ChangeText"]=L("更改","Change");
         UI.Resources["Text.ChangeTip"]=L("选择本批任务的保存位置","Choose a folder for this batch");
+        UI.Resources["Text.Layers"]=L("深度逆向","Deep analysis");
+        UI.Resources["Text.LayersTip"]=L("开启前会先确认，关闭后立即生效。","Confirm before enabling. Turning off takes effect immediately.");
+        UI.Resources["Text.LayerQuestion"]=L("是否开启深度逆向？","Enable deep analysis?");
+        UI.Resources["Text.RestoreQuestion"]=L("是否开启图层还原？","Recover layers?");
+        UI.Resources["Text.LayerOverview"]=L("部分壁纸通过脚本动态创建图层及骨骼动画，正常播放时可以显示，\n但在壁纸编辑器中可能无法直接查看或编辑。",
+            "Scripted layers and skeletal animations can appear during playback but may be unavailable to view or edit in Wallpaper Editor.");
+        UI.Resources["Text.LayerManualAction"]=L("开启后，软件将根据工程内容自动识别并执行以下操作。",
+            "RFPKG will choose the applicable steps for each project.");
+        UI.Resources["Text.LayerReason"]=L("检测到该壁纸通过 .registerAsset() 登记资源。\n部分图层在壁纸正常播放时可以显示，但在编辑器中可能无法直接查看。",
+            "This wallpaper uses .registerAsset(). Some layers may appear during playback but be missing from the editor.");
+        UI.Resources["Text.LayerAction"]=L("开启后，软件将尝试创建对应的独立图层，方便在停止预览后查看和编辑。",
+            "RFPKG will try to create separate layers you can inspect and edit after stopping the preview.");
+        UI.Resources["Text.LayerAssets"]=L("字体、音效等无法独立显示的资源可在解包详情中查看。",
+            "See Details for assets such as fonts and sounds that cannot be displayed as layers.");
+        UI.Resources["Text.RigReason"]=L("检测到该壁纸通过脚本动态创建图层及骨骼动画。\n相关内容在壁纸正常播放时可以显示，但在编辑器中可能无法直接查看或编辑。",
+            "This wallpaper creates layers and skeletal animations during playback. You may be unable to view or edit them in Wallpaper Editor.");
+        UI.Resources["Text.RigAction"]=L("开启后，软件将尝试将这些内容重建为编辑器支持的图层、木偶及动画时间轴。",
+            "RFPKG will try to rebuild them as editable layers, puppets and animation timelines.");
+        UI.Resources["Text.ManualAdvice"]=L("深度逆向功能仍处于实验阶段，部分工程可能无法完整还原，\n转换效果可能与原工程存在差异。",
+            "Deep analysis is experimental. Some projects may be incomplete or look different after recovery.");
+        UI.Resources["Text.RigAdvice"]=L("此功能仍处于实验阶段，部分工程可能无法完整还原，\n转换效果可能与原工程存在差异。",
+            "This feature is experimental. Some projects may be incomplete or look different after recovery.");
+        UI.Resources["Text.LayerTip"]=L("如需在编辑器中学习制作，建议开启。如需使用 AI 分析原始工程及脚本逻辑，建议关闭。",
+            "Turn this on to study the project in the editor. Leave it off when using AI to analyze the original project and scripts.");
+        UI.Resources["Text.LayerOff"]=L("关闭","Disable");
+        UI.Resources["Text.LayerOn"]=L("开启","Enable");
+        UI.Resources["Text.RestoreLabel"]=L("图层还原","Layers");
+        UI.Resources["Text.RigLabel"]=L("木偶重建","Puppets");
+        UI.Resources["Text.RestoreBody"]=L("将脚本调用的图片资源还原为独立图层，方便在编辑器中查看和编辑。",
+            "Create editable layers from images used by scripts.");
+        UI.Resources["Text.RigBody"]=L("在图层还原的基础上，尝试重建骨骼、网格、顶点权重及动画时间轴。",
+            "Also try to rebuild bones, meshes, vertex weights and animation timelines.");
+        UI.Resources["Text.LayerSkipBody"]=L("保留原有工程结构及脚本运行方式。","Keep the original scene and scripted playback.");
+        UI.Resources["Text.RestoreEnableBody"]=L("创建可还原的图层，正常播放时仍由原脚本控制。",
+            "Recover supported layers and keep the original scripts in control during playback.");
+        UI.Resources["Text.LayerEnableBody"]=L("尝试重建图层及木偶动画，支持时启用原生木偶播放。",
+            "Rebuild layers and puppet animations. Use native playback when supported.");
+        UI.Resources["Text.LayerRemember"]=L("本批次后续同类项目沿用此选择","Apply to remaining projects of this type in this batch");
+        UI.Resources["Text.LayerSkip"]=L("保持关闭","Keep off");
+        UI.Resources["Text.LayerEnable"]=L("开启并继续","Enable and continue");
         UI.Resources["Text.RepairText"]=L("修复木偶和贴图","Repair assets");
-        UI.Resources["Text.RepairTip"]=L("重建木偶动画，识别简单两点曲线，复杂动作保留逐帧采样。修复方向贴图与法线贴图。取消勾选可仅解包。","Rebuild puppets and animations, fit simple curves and repair texture channels. Turn off for basic extraction.");
+        UI.Resources["Text.RepairTip"]=L("重建木偶动画，识别简单两点曲线，复杂动作保留逐帧采样。修复方向贴图与法线贴图。","Rebuild puppets and animations, fit simple curves and repair texture channels.");
         UI.Resources["Text.Guide"]=L("使用教程","User guide");
         UI.Resources["Text.GuideTip"]=L("查看解包后工程文件夹的放置位置","See where to put the extracted project folder");
-        UI.Resources["Text.CloseGuide"]=L("关闭使用教程","Close user guide");
         UI.Resources["Text.GuideTitle"]=L("使用教程 · 在 Wallpaper Engine 中打开工程","User guide · Open a project in Wallpaper Engine");
         UI.Resources["Text.GuideFirst"]=L("1   解包后，复制整个工程文件夹","1   Copy the entire project folder after extraction");
         UI.Resources["Text.GuideCopy"]=L("将工程文件夹（例如「星空」）粘贴到下面的 myprojects 目录。","Copy the extracted folder (e.g. Starry Sky) and its contents into myprojects.");
@@ -129,12 +168,13 @@ public partial class Studio {
             case "正在解包并校验文件": return "Extracting and verifying files";
             case "正在处理纹理": return "Decoding textures";
             case "正在重建木偶和动画": return "Rebuilding puppets and animations";
+            case "正在转换动态图层": return "Recovering dynamic layers";
             case "正在检查工程引用": return "Checking project references";
         }
         if(raw.StartsWith("失败   ·   ")) return "Failed   ·   "+TranslateDetails(raw.Substring("失败   ·   ".Length));
         string result=raw.Replace("有警告   ·   ","Warnings   ·   ").Replace("已完成   ·   ","Done   ·   ")
             .Replace(" 个文件"," files").Replace("另复制 ","").Replace(" 个外置资源"," external assets")
-            .Replace("转换 ","").Replace(" 张纹理"," textures").Replace("重建 ","").Replace(" 个木偶"," puppets")
+            .Replace(" 个动态图层"," dynamic layers").Replace("转换 ","").Replace(" 张纹理"," textures").Replace("重建 ","").Replace(" 个木偶"," puppets")
             .Replace("其中 ","").Replace("有通道另存"," with sidecars").Replace(" 段动画"," clips");
         return Regex.Replace(result, @"\b1 (files|textures|puppets|clips|external assets)\b",
             m=>m.Value.TrimEnd('s'));
@@ -142,6 +182,11 @@ public partial class Studio {
 
     public string TranslateDetails(string text) {
         if(!english || String.IsNullOrEmpty(text)) return text;
+        text=Regex.Replace(text,@"登记资源（(\d+)）","Registered assets ($1)")
+            .Replace("停止预览可查看新增图层。位置未知的图片按网格排列，播放仍由原脚本控制。",
+                     "Stop the preview to inspect new layers. Unplaced images use a grid. Original scripts control playback.")
+            .Replace("未找到可单独显示的图片模型，已保留原脚本和资源。",
+                     "No standalone images found. Original scripts and assets retained.");
         text=Regex.Replace(text,@"原 project.json 缺少 (\d+) 个属性定义，涉及 (\d+) 处绑定。",
             "Source project.json is missing $1 property definitions used by $2 bindings.");
         text=Regex.Replace(text,@"（(\d+) 处）"," ($1 uses)");
@@ -152,6 +197,20 @@ public partial class Studio {
             .Replace(" 1 bindings.", " 1 binding.");
         return text.Replace("已保留原有绑定和值。此处仅记录源文件中的差异，无法据此判断运行效果。","Original bindings and values are intact. Their runtime behavior has not been verified.")
             .Replace("其余属性可在开启 Debug 日志后查看。","Enable debug logging to see remaining properties.")
+            .Replace("无法安全转换动态图层，已保留原脚本。","Could not recover dynamic layers safely. Original script retained.")
+            .Replace("无法安全还原部分图片位置。","Could not recover some image positions safely.")
+            .Replace("未找到可安全重建的动态图层，已保留原脚本。","No suitable dynamic layers found. Original script retained.")
+            .Replace("。已启用原生木偶播放。材质、裁剪和交互可能不同，可在控制脚本中关闭原生播放。",
+                     ". Native playback enabled. Shading, clipping and interaction may differ. Disable native playback in the controller script to restore the original renderer.")
+            .Replace("可编辑木偶 ","Editable puppets ").Replace("，简化权重的顶点 ",", vertices with reduced weights ")
+            .Replace("。剪贴蒙版 ", ". Clipping masks ")
+            .Replace("。已启用原生木偶播放。可在控制脚本中关闭原生播放，对比裁剪效果。",
+                     ". Native playback enabled. Disable it in the controller script to compare clipping.")
+            .Replace("。默认保留原脚本播放。", ". Original playback is the default.")
+            .Replace("部分动态裁剪无法转为原生剪贴蒙版，相关图集仍由原脚本绘制。",
+                     "Some dynamic masks could not be converted. The original script draws the affected pages.")
+            .Replace("。未启用原生木偶播放，已保留原脚本。编辑轨道为近似转换。",
+                     ". Native playback unavailable. Original script retained. Editable tracks are approximations.")
             .Replace("源工程属性","Source properties").Replace("请检查工程属性：","Check project properties: ")
             .Replace("请检查工程引用：","Check references: ").Replace("遮罩缺失：","Missing mask: ")
             .Replace("未生成配置，已保留原始 TEX。","Original TEX retained without a configuration. ")
